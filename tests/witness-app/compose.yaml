@@ -1,0 +1,29 @@
+# DentalOS Server Setup — WITNESS application (coexistence tests only, fictitious data).
+# Shape of a real application: a front published on the loopback (+53, Tailscale backend) and optionally on the
+# LAN (+54), an internal "database" never published, a named volume, two networks (one internal).
+name: ${WITNESS_PROJECT:-witness}
+services:
+  front:
+    image: ${WITNESS_IMAGE:-busybox:1.37.0}
+    command: ["sh", "-c", "mkdir -p /www && echo \"witness ${WITNESS_ID:-?} $$(cat /data/counter 2>/dev/null)\" > /www/index.html && httpd -f -p 8080 -h /www"]
+    ports:
+      - "127.0.0.1:${WITNESS_PORT_LOCAL}:8080"
+      - "${WITNESS_BIND_LAN:-127.0.0.1}:${WITNESS_PORT_LAN}:8080"
+    volumes: ["data:/data:ro"]
+    networks: [edge, internal]
+    restart: unless-stopped
+    mem_limit: 64m
+    pids_limit: 64
+  db:
+    image: ${WITNESS_IMAGE:-busybox:1.37.0}
+    command: ["sh", "-c", "i=0; while true; do i=$$((i+1)); echo $$i > /data/counter; sleep 30; done"]
+    volumes: ["data:/data"]
+    networks: [internal]
+    restart: unless-stopped
+    mem_limit: 32m
+    pids_limit: 32
+volumes:
+  data: {}
+networks:
+  edge: {}
+  internal: { internal: true }

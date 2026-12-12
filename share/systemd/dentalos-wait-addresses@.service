@@ -1,0 +1,18 @@
+# Managed by DentalOS Server Setup (step 07) — Boot Resilience: bounded wait for the addresses an
+# application publishes on, before its account's systemd manager (rootless Docker) starts.
+# Never fails, never blocks the boot: after the timeout the application starts in degraded mode.
+[Unit]
+Description=DentalOS Server Setup: wait (bounded) for the addresses of application %i
+Documentation=file:/opt/dentalos-server-setup/current/docs/architecture.md
+After=network.target systemd-networkd.service NetworkManager.service tailscaled.service
+DefaultDependencies=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/dentalos-server-setup/wait-addresses %i
+TimeoutStartSec=330
+SuccessExitStatus=0 1
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+# Managed by DentalOS Server Setup (step 04) — Docker rootless documentation: allow user namespaces to the
+# packaged rootlesskit only (kernel.apparmor_restrict_unprivileged_userns=1, Ubuntu 24.04). Same profile as
+# the DentalOS Local installer.
+abi <abi/4.0>,
+include <tunables/global>
+
+/usr/bin/rootlesskit flags=(unconfined) {
+  userns,
+
+  include if exists <local/rootlesskit>
+}

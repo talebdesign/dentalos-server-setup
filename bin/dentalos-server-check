@@ -1,0 +1,6 @@
+#!/bin/bash
+# DentalOS Server Check — final diagnostic of DentalOS Server Setup (step 13). READ-ONLY.
+#   sudo dentalos-server-check            report for the technician (+ txt/json in /var/log/dentalos-server/reports/)
+#   sudo dentalos-server-check --json     JSON report on stdout (schema dentalos-server-check/1, docs/rapport-json.md)
+# Exit codes: 0 READY · 10 READY WITH WARNINGS · 3 NOT READY · 2 usage.
+exec "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/dentalos-server-setup" check "$@"

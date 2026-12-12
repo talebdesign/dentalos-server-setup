@@ -1,0 +1,7 @@
+# never commit secrets or local reports
+*.key
+*.pem
+*authkey*
+/reports/
+/tests/.tmp/
+/dist/

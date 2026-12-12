@@ -1,0 +1,28 @@
+#!/bin/sh
+# Managed by DentalOS Server Setup (step 07) — Boot Resilience. Waits, bounded, until every address of
+# BIND_ADDRESSES (registry of application $1) is configured on the host. Always exits 0 (never blocks the boot).
+# Timeout: WAIT_ADDRESSES_TIMEOUT of /etc/dentalos-server/server.conf (default 120 s, 300 s at most).
+set -u
+app=${1:-}
+case "$app" in ''|*[!a-z0-9-]*) echo "wait-addresses: identifiant d'application invalide"; exit 0 ;; esac
+reg=/etc/dentalos-server/registry/$app.env
+[ -f "$reg" ] || { echo "wait-addresses: $app absent du registre"; exit 0; }
+addrs=$(sed -n 's/^BIND_ADDRESSES=//p' "$reg" | tail -n 1 | tr ',' ' ')
+[ -n "$addrs" ] || { echo "wait-addresses: $app publie sur la boucle locale seulement"; exit 0; }
+timeout=$(sed -n 's/^WAIT_ADDRESSES_TIMEOUT=\([0-9]*\).*/\1/p' /etc/dentalos-server/server.conf 2>/dev/null | tail -n 1)
+case "$timeout" in ''|*[!0-9]*) timeout=120 ;; esac
+[ "$timeout" -le 300 ] || timeout=300
+start=$(date +%s)
+while :; do
+  missing=""
+  for a in $addrs; do
+    ip -4 -o addr show 2>/dev/null | awk '{ sub(/\/.*/, "", $4); print $4 }' | grep -qx "$a" || missing="$missing $a"
+  done
+  waited=$(( $(date +%s) - start ))
+  if [ -z "$missing" ]; then echo "wait-addresses: $app — adresses présentes ($addrs) après ${waited} s"; exit 0; fi
+  if [ "$waited" -ge "$timeout" ]; then
+    echo "wait-addresses: $app — adresse(s) absente(s) après ${timeout} s :$missing — démarrage en mode dégradé (le selfcheck de l'application réparera)"
+    exit 0
+  fi
+  sleep 2
+done

@@ -1,0 +1,234 @@
+#!/bin/bash
+# DentalOS Server Setup — prepares an Ubuntu Server 24.04 to host DentalOS Local and other applications, each in
+# its own isolated environment (account, rootless Docker, ports, networks, backups). It does NOT install the
+# applications (their own installers do). Documentation: docs/ ; contract for Ubuntu Autoinstall:
+# docs/automatisation.md ; contract with application installers: docs/contrat-installateurs.md.
+#
+# Usage: sudo dentalos-server-setup [options] <command> …   (no command on a terminal: interactive menu — main path)
+#
+# Options
+#   --config <file>      server configuration (default /etc/dentalos-server/server.conf, else defaults)
+#   --dry-run            simulation: every change is printed, nothing is modified
+#   --yes                answer yes to ordinary confirmations (NEVER to an irreversible one: formatting)
+#   --non-interactive    no question at all (Autoinstall); secrets only from files given in the configuration
+#
+# Commands
+#   menu                         interactive menu (default on a terminal)
+#   configure                    interactive configuration wizard (writes /etc/dentalos-server/server.conf)
+#   init                         the 13 steps (an interrupted run continues with `resume`)
+#   resume                       continues from the first step not done
+#   step <01..13>                one step (apply, then its checks)
+#   audit | check [--json]       DentalOS Server Check: every check, no change; verdict + reports
+#   status                       state of the 13 steps
+#   app new                      interactive wizard: profile DentalOS Local / Sanad / custom, simulation, confirmation
+#   app add <def.conf> [KEY=value…]     prepares an application environment (definition: examples/apps.d/)
+#   app add --id <id> [KEY=value…]      same, without a file (APP_KIND=…, APP_USER=…, MEMORY_MAX=…)
+#   app verify <id> [--selftest] | app list | app conflicts | app uninstall-plan <id> | app handoff <id>
+#   app witness-deploy <id> | app witness-remove <id>     witness application (tests)
+#   access-sheet <id>            client access sheet (Markdown + printable HTML, no secret)
+#   ssh confirm | ssh rollback | ssh list | ssh revoke <key.pub | SHA256:…>
+#   firewall plan | firewall confirm | firewall rollback
+#   storage disks | layout | lvm-help | format <device>   (layout/lvm-help: read-only; format: typed confirmation)
+#   checklist                    manual checklist (BIOS, power cut, UPS)
+#   self-install                 installs this version in /opt/dentalos-server-setup (+ /usr/local/sbin links)
+#   verify                       integrity of this copy (MANIFEST.sha256)
+#   version [--json]
+#
+# Exit codes: 0 done / READY · 1 failure · 2 usage or configuration · 3 NOT READY · 4 human action required
+# (SSH or firewall confirmation pending) · 5 another run holds the lock · 6 integrity · 10 READY WITH WARNINGS
+set -uo pipefail
+
+DSS_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+export DSS_HOME
+# shellcheck source=../lib/common.sh
+. "$DSS_HOME/lib/common.sh"
+for f in "$DSS_HOME"/lib/config.sh "$DSS_HOME"/lib/registry.sh "$DSS_HOME"/steps/*.sh "$DSS_HOME"/lib/app.sh "$DSS_HOME"/lib/access.sh "$DSS_HOME"/lib/witness.sh "$DSS_HOME"/lib/menu.sh; do
+  # shellcheck disable=SC1090
+  . "$f"
+done
+dss_test_guard
+
+usage() { sed -n '2,38p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+
+CONFIG_ARG=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --config) [ $# -ge 2 ] || usage_die "--config <fichier>"; CONFIG_ARG=$2; shift 2 ;;
+    --dry-run) DSS_DRY_RUN=1; shift ;;
+    --yes) DSS_ASSUME_YES=1; shift ;;
+    --non-interactive) DSS_NONINTERACTIVE=1; shift ;;
+    --no-color) C_OK='' C_WARN='' C_FAIL='' C_DIM='' C_B='' C_0=''; shift ;;
+    -h | --help) usage 0 ;;
+    --) shift; break ;;
+    -*) usage_die "option inconnue : $1 (--help)" ;;
+    *) break ;;
+  esac
+done
+export DSS_DRY_RUN DSS_ASSUME_YES DSS_NONINTERACTIVE
+DSS_CMD=${1:-}; [ $# -eq 0 ] || shift
+DSS_RUN_STAMP=$(dss_stamp)
+DSS_CONFIG_DIR=$(dirname "$(readlink -f "${CONFIG_ARG:-/etc/dentalos-server/server.conf}" 2>/dev/null || echo /etc/dentalos-server/x)")
+
+need_root() { [ "$(dss_uid)" -eq 0 ] || DSS_DIE_CODE=$EX_USAGE die "à lancer avec sudo (administrateur du serveur)"; }
+
+load_config() { dss_load_server_config "$CONFIG_ARG"; }
+
+# ---- Integrity / installation ------------------------------------------------------------------------------
+cmd_verify() {
+  local m="$DSS_HOME/MANIFEST.sha256"
+  [ -f "$m" ] || { warn "MANIFEST.sha256 absent (copie de développement) : intégrité non vérifiable"; return "$EX_WARN"; }
+  # Every file present must be listed (an added file, e.g. steps/99-x.sh, would be sourced and run as root).
+  # Only regular files and folders may exist (a symbolic link, e.g. steps/98-x.sh -> /tmp/x, would be sourced too).
+  local odd; odd=$(cd "$DSS_HOME" && find . ! -type d ! -type f ! -path './.git/*' -printf '%P ' 2>/dev/null)
+  [ -z "$odd" ] || DSS_DIE_CODE=$EX_INTEGRITY die "liens ou fichiers spéciaux dans la copie : $odd— copie refusée"
+  local extra; extra=$(cd "$DSS_HOME" && LC_ALL=C comm -23 <(find . -type f ! -name MANIFEST.sha256 ! -path './.git/*' -printf '%P\n' | LC_ALL=C sort) <(sed 's/^[0-9a-f]* [ *]//' MANIFEST.sha256 | LC_ALL=C sort))
+  [ -z "$extra" ] || DSS_DIE_CODE=$EX_INTEGRITY die "fichiers non prévus dans la copie : $(printf '%s ' "$extra" | tr '\n' ' ')— copie refusée"
+  if (cd "$DSS_HOME" && sha256sum --quiet -c MANIFEST.sha256); then say "intégrité vérifiée : $(wc -l < "$m") fichiers, version $DSS_VERSION"
+  else DSS_DIE_CODE=$EX_INTEGRITY die "fichiers modifiés ou manquants (MANIFEST.sha256) : copie refusée"; fi
+}
+
+cmd_self_install() {
+  need_root
+  local dst=/opt/dentalos-server-setup/$DSS_VERSION
+  [ -f "$DSS_HOME/MANIFEST.sha256" ] && { cmd_verify || return; }
+  if [ "$(readlink -f "$DSS_HOME")" = "$(readlink -f "$(dss_path "$dst")" 2>/dev/null)" ]; then say "déjà installé dans $dst"
+  else
+    act "installer la version $DSS_VERSION dans $dst" install -d -m 755 "$(dss_path "$dst")"
+    [ "$DSS_DRY_RUN" = 1 ] || { (cd "$DSS_HOME" && tar --exclude=./.git --exclude=./tests/.tmp -cf - .) | (cd "$(dss_path "$dst")" && tar -xf -); chown -R root:root "$(dss_path "$dst")"; chmod -R go-w "$(dss_path "$dst")"; }
+  fi
+  act "lien current → $DSS_VERSION" ln -sfn "$dst" "$(dss_path /opt/dentalos-server-setup/current)"
+  act "commande dentalos-server-setup" ln -sfn /opt/dentalos-server-setup/current/bin/dentalos-server-setup "$(dss_path /usr/local/sbin/dentalos-server-setup)"
+  act "commande dentalos-server-check" ln -sfn /opt/dentalos-server-setup/current/bin/dentalos-server-check "$(dss_path /usr/local/sbin/dentalos-server-check)"
+}
+
+cmd_version() {
+  if [ "${1:-}" = --json ]; then printf '{"name":"DentalOS Server Setup","version":%s,"config_schema":%s,"report_schema":"dentalos-server-check/1","commit":%s}\n' \
+    "$(json_s "$DSS_VERSION")" "$DSS_CONFIG_VERSION_SUPPORTED" "$(json_s "$(cat "$DSS_HOME/COMMIT" 2>/dev/null || git -C "$DSS_HOME" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)")"
+  else echo "DentalOS Server Setup $DSS_VERSION (configuration v$DSS_CONFIG_VERSION_SUPPORTED, rapport dentalos-server-check/1)"; fi
+}
+
+# ---- Steps ----------------------------------------------------------------------------------------------------
+STEPS="01 02 03 04 05 06 07 08 09 10 11 12 13"
+
+run_step() { # <NN> → 0 ok, 1 failed
+  local n=$1 rc
+  printf '\n%s[%s/13] %s%s\n' "$C_B" "$n" "$("step_${n}_title")" "$C_0"
+  dss_log "STEP $n start"
+  if [ "$n" = 13 ]; then return 0; fi
+  ( "step_${n}_apply" ); rc=$?
+  if [ "$rc" -ne 0 ]; then
+    dss_state_set "step_$n" failed
+    printf '%sÉtape %s en échec (code %s).%s Journal : %s/setup.log — après correction : sudo dentalos-server-setup resume\n' "$C_FAIL" "$n" "$rc" "$C_0" "$DSS_LOGDIR" >&2
+    return 1
+  fi
+  [ "$n" = 01 ] || "step_${n}_check" || true
+  dss_state_set "step_$n" done
+  return 0
+}
+
+final_verdict() {
+  printf '\n%s[13/13] %s%s\n' "$C_B" "$(step_13_title)" "$C_0"
+  local rc; dss_server_check --quiet; rc=$?
+  if [ "$rc" != "$EX_NOT_READY" ] && { [ "$(dss_state_get ssh_confirm)" = pending ] || [ "$(dss_state_get firewall_confirm)" = pending ]; }; then
+    printf '%sAction humaine requise%s : confirmer SSH (ssh confirm) et/ou le pare-feu (firewall confirm) après test d'\''une nouvelle connexion.\n' "$C_WARN" "$C_0"
+    rc=$EX_HUMAN
+  fi
+  [ "$DSS_DRY_RUN" = 1 ] || dss_state_set step_13 done
+  return "$rc"
+}
+
+cmd_init() { # [--from NN]
+  need_root; load_config; dss_lock; dss_log_open "init $*"
+  local from=${1:-01}
+  [ "$DSS_DRY_RUN" = 1 ] && printf '%sSIMULATION : rien ne sera modifié.%s\n' "$C_B" "$C_0"
+  printf 'DentalOS Server Setup %s — configuration : %s — serveur %s\n' "$DSS_VERSION" "$DSS_CONFIG_FILE" "$(dss_server_shared && echo 'PARTAGÉ (applications existantes détectées)' || echo 'dédié')"
+  # Step 01 first: blocking hardware findings stop everything BEFORE any change.
+  if [ "$from" = 01 ]; then
+    printf '\n%s[01/13] %s%s\n' "$C_B" "$(step_01_title)" "$C_0"
+    DSS_CHK=(); step_01_check
+    if [ "$(dss_verdict)" = "NOT READY" ]; then
+      printf '\n%sNOT READY : prérequis matériels bloquants, aucune modification faite.%s\n' "$C_FAIL" "$C_0"
+      step_01_manual_checklist; return "$EX_NOT_READY"
+    fi
+    dss_state_set step_01 done
+  fi
+  local n started=0
+  for n in $STEPS; do
+    [ "$n" = 01 ] && continue
+    [ "$started" = 1 ] || [ "$n" = "$from" ] || [ "$n" \> "$from" ] || continue
+    started=1
+    if [ "$n" = 13 ]; then [ "$DSS_DRY_RUN" = 1 ] || cmd_self_install >/dev/null; final_verdict; return; fi
+    run_step "$n" || return "$EX_FAIL"
+  done
+}
+
+cmd_resume() {
+  load_config
+  local n
+  for n in $STEPS; do [ "$(dss_state_get "step_$n")" = done ] || { say "reprise à l'étape $n"; cmd_init "$n"; return; }; done
+  say "les 13 étapes sont faites ; nouveau diagnostic :"; need_root; dss_server_check
+}
+
+cmd_step() {
+  local n=${1:-}; [[ "$n" =~ ^(0[1-9]|1[0-3])$ ]] || usage_die "step <01..13>"
+  need_root; load_config; dss_lock; dss_log_open "step $n"
+  if [ "$n" = 13 ]; then dss_server_check; return; fi
+  DSS_CHK=()
+  if [ "$n" = 01 ]; then printf '\n%s[01/13] %s%s\n' "$C_B" "$(step_01_title)" "$C_0"; step_01_check; step_01_manual_checklist; dss_state_set step_01 done; return 0; fi
+  run_step "$n" || return "$EX_FAIL"
+}
+
+cmd_status() {
+  load_config
+  local n s; for n in $STEPS; do s=$(dss_state_get "step_$n"); printf '  [%s/13] %-45s %s\n' "$n" "$("step_${n}_title")" "${s:-à faire}"; done
+  printf '  confirmation SSH : %s   confirmation pare-feu : %s\n' "$(dss_state_get ssh_confirm || true)" "$(dss_state_get firewall_confirm || true)"
+}
+
+cmd_app() {
+  local sub=${1:-}; [ $# -eq 0 ] || shift
+  case "$sub" in
+    add)
+      need_root; load_config; dss_lock; dss_log_open "app add $*"
+      local def=""
+      if [ "${1:-}" = --id ]; then [ $# -ge 2 ] || usage_die "app add --id <id>"; set -- "APP_ID=$2" "${@:3}"
+      elif [ -n "${1:-}" ] && [ "${1#*=}" = "$1" ]; then def=$1; shift; fi
+      app_prepare "$def" "$@" ;;
+    verify) need_root; load_config; app_verify "$@" ;;
+    list) need_root; load_config; app_list ;;
+    conflicts) need_root; load_config; DSS_CHK=(); dss_conflicts; [ "$(dss_verdict)" = READY ] ;;
+    uninstall-plan) need_root; load_config; app_uninstall_plan "${1:?app uninstall-plan <id>}" ;;
+    handoff) need_root; load_config; dss_reg_load "${1:?app handoff <id>}" || usage_die "application inconnue"; app_print_summary ;;
+    witness-deploy) need_root; load_config; dss_lock; witness_deploy "${1:?id}" ;;
+    witness-remove) need_root; load_config; dss_lock; witness_remove "${1:?id}" ;;
+    new) need_root; [ -t 0 ] || usage_die "app new : terminal interactif requis"; dss_app_wizard ;;
+    *) usage_die "app new|add|verify|list|conflicts|uninstall-plan|handoff|witness-deploy|witness-remove" ;;
+  esac
+}
+
+rc=0
+case "$DSS_CMD" in
+  '') if [ -t 0 ] && [ -t 1 ] && [ "$DSS_NONINTERACTIVE" != 1 ]; then need_root; menu; else usage 2; fi ;;
+  menu) need_root; menu ;;
+  configure) need_root; [ -t 0 ] || usage_die "configure : terminal interactif requis"; dss_configure; rc=$? ;;
+  init) cmd_init; rc=$? ;;
+  resume) cmd_resume; rc=$? ;;
+  step) cmd_step "$@"; rc=$? ;;
+  audit | check) need_root; load_config; dss_server_check "$@"; rc=$? ;;
+  status) cmd_status; rc=$? ;;
+  app) cmd_app "$@"; rc=$? ;;
+  access-sheet) need_root; load_config; access_sheet "${1:?access-sheet <id>}"; rc=$? ;;
+  ssh) need_root; load_config
+    case "${1:-}" in confirm) dss_ssh_confirm; rc=$? ;; rollback) dss_ssh_rollback; rc=$? ;; list) dss_ssh_list ;; revoke) dss_lock; dss_ssh_revoke "${2:?ssh revoke <clé.pub|SHA256:…>}"; rc=$? ;;
+      *) usage_die "ssh confirm|rollback|list|revoke" ;; esac ;;
+  firewall) need_root; load_config
+    case "${1:-}" in plan) dss_fw_plan ;; confirm) dss_fw_confirm; rc=$? ;; rollback) dss_fw_rollback; rc=$? ;; *) usage_die "firewall plan|confirm|rollback" ;; esac ;;
+  storage) need_root; load_config
+    case "${1:-}" in disks) dss_storage_disks ;; layout) dss_storage_layout ;; lvm-help) dss_lvm_procedure ;; format) dss_lock; dss_storage_format "${2:?storage format <périphérique>}"; rc=$? ;; *) usage_die "storage disks|layout|lvm-help|format <périphérique>" ;; esac ;;
+  checklist) step_01_manual_checklist ;;
+  self-install) cmd_self_install; rc=$? ;;
+  verify) cmd_verify; rc=$? ;;
+  version) cmd_version "$@" ;;
+  help) usage 0 ;;
+  *) usage_die "commande inconnue : $DSS_CMD (--help)" ;;
+esac
+exit "$rc"

@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.sh text eol=lf
+bin/* text eol=lf
+
+# private material: never in archives nor in the public repository
+internal/ export-ignore
+tests/lab/private/ export-ignore
+tools/*.ps1 text eol=crlf

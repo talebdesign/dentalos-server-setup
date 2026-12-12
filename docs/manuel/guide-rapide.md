@@ -1,0 +1,31 @@
+# Guide rapide — DentalOS Server Setup
+
+1. **Ubuntu Server 24.04 LTS** installé, réseau Ethernet, réservation DHCP faite, compte administrateur sudo.
+2. **Télécharger** (compte ordinaire) :
+   ```sh
+   V=<version>; B=https://github.com/talebdesign/dentalos-server-setup/releases/download/v$V
+   mkdir -p ~/dentalos-server-setup && cd ~/dentalos-server-setup
+   curl -fL --remote-name-all $B/dentalos-server-setup-$V.tar.gz $B/verify-release.sh $B/manifest.json $B/manifest.json.sig $B/CHANGELOG.md $B/SHA256SUMS $B/SHA256SUMS.sig
+   curl -fL -o allowed_signers https://raw.githubusercontent.com/talebdesign/dentalos-server-setup/v$V/keys/allowed_signers
+   ```
+3. **Vérifier** (empreinte officielle : fiche de confiance + site dentaloslocal.com) :
+   ```sh
+   ssh-keygen -Y verify -f allowed_signers -I releases@dentalos-server-setup -n dentalos-server-setup -s SHA256SUMS.sig < SHA256SUMS
+   # → « Good … with ED25519 key SHA256:… » : cette empreinte = empreinte officielle ?
+   sha256sum -c SHA256SUMS
+   bash verify-release.sh --fingerprint <empreinte officielle> --expect-version $V
+   ```
+   Un seul échec → **arrêter**.
+4. **Installer et lancer** :
+   ```sh
+   cd dentalos-server-setup-$V && sudo bin/dentalos-server-setup verify && sudo bin/dentalos-server-setup self-install
+   sudo dentalos-server-setup
+   ```
+5. **Menu** : `1` diagnostic → `c` configuration → `2` préparation → nouvelle connexion SSH depuis votre poste, puis
+   `5`/`6` confirmations → `3` un environnement par application → `9` fiche client → `10` rapport.
+6. **Installer l'application** par son propre installateur, en SSH sous le compte de l'environnement
+   (`sudo dentalos-server-setup app handoff <id>` donne les paramètres).
+7. **Remettre** au propriétaire : fiche d'accès client, rapport `latest.txt`, procès-verbal de recette ; sous pli
+   séparé : mot de passe de console de l'administrateur. Jamais de clé privée.
+
+Secours : console + `sudo dentalos-server-setup ssh rollback` / `firewall rollback`.

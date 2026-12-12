@@ -1,0 +1,13 @@
+DentalOS Server Setup
+Copyright 2026 Abdelilah Taleb
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Trademarks: « DentalOS Local » and « DentalOS » are trademarks of their owner. As stated in section 6 of the
+Apache License 2.0, this license does not grant permission to use these trade names, trademarks, service marks or
+product names, except as required for reasonable and customary use in describing the origin of the work.
+A modified version must not be distributed under the name « DentalOS Local », « DentalOS » or
+« DentalOS Server Setup » without written permission.
+
+This software installs third-party software from their official repositories at run time (Ubuntu, Docker,
+Tailscale); none of it is redistributed in this package. Those components are governed by their own licenses.

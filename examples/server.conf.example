@@ -1,0 +1,60 @@
+# DentalOS Server Setup — server configuration, schema version 1 (docs/configuration.md).
+# NO SECRET in this file: it is parsed (never executed). Copy to /etc/dentalos-server/server.conf (644, root).
+DSS_CONFIG_VERSION=1
+SERVER_NAME=cabinet-exemple-srv
+TIMEZONE=Africa/Casablanca
+# NTP_SERVERS=0.ma.pool.ntp.org,1.ma.pool.ntp.org
+
+# Administrator (sudo, individual key; console password typed at the terminal, never written here)
+ADMIN_USER=dentalos-admin
+ADMIN_PUBKEY_FILE=/root/keys/technicien-exemple.pub
+ADMIN_SET_PASSWORD=ask
+# Technicians: <account>:<admin|tech>:<public key file>  (tech = read-only diagnostic, no sudo)
+# TECH_USERS=tech-exemple:tech:/root/keys/tech-exemple.pub
+
+# Updates: auto (full on a dedicated server, security on a shared one) | full | security | none
+UPDATE_POLICY=auto
+SECURITY_UPDATES_AUTO=1
+
+# Network (fictitious addresses)
+LAN_SUBNETS=192.168.50.0/24
+SERVER_LAN_IP=192.168.50.10
+# LAN_INTERFACE=eno1
+
+# SSH: lan | tailscale | any | <CIDR>, comma-separated
+SSH_PORT=22
+SSH_FROM=lan,tailscale
+SSH_DISABLE_PASSWORD=1
+SSH_ALLOW_GROUPS=0
+FAIL2BAN=1
+# Unattended first boot only (Ubuntu Autoinstall): no 10-minute automatic rollback after validation
+# (sshd -t + administrator key). Interactive installations keep 0: a NEW connection is tested, then `ssh confirm`.
+SSH_AUTO_CONFIRM=0
+
+# Firewall: ufw | skip ; enabling it on a server already hosting other applications needs this explicit 1
+FIREWALL=ufw
+FIREWALL_ENABLE_ON_SHARED=0
+# Unattended first boot only: enable UFW without the 10-minute automatic disable (dedicated server; console = rescue)
+FIREWALL_AUTO_CONFIRM=0
+
+# Tailscale: install | skip. Auth key: typed at the terminal, or the PATH of a root 600 file (never the key)
+TAILSCALE=install
+TAILSCALE_HOSTNAME=cabinet-exemple-srv
+TAILSCALE_TAGS=tag:cabinet-exemple-server
+# TAILSCALE_AUTHKEY_FILE=/root/tailscale-authkey
+TAILSCALE_ACCEPT_DNS=0
+# TAILNET_NAME=exemple-cabinet.ts.net
+
+# Storage: external backup SSD by file-system UUID (dentalos-server-setup storage disks)
+# EXTERNAL_DISK_UUID=0b6e6c1a-0000-4000-8000-000000000000
+BACKUP_MOUNT=/mnt/dentalos-backup
+RETENTION_DAYS=90
+DISK_WARN_PCT=80
+DISK_CRIT_PCT=90
+JOURNAL_MAX_USE=1G
+
+# Applications prepared by `init` (definitions in /etc/dentalos-server/apps.d/<id>.conf)
+APPS=cabinet-exemple
+WAIT_ADDRESSES_TIMEOUT=120
+PORT_POOL=61000-64900
+SUBNET_POOL=10.249.64-10.249.250

@@ -1,0 +1,6 @@
+# DentalOS Server Setup — public key(s) allowed to sign releases (OpenSSH « allowed signers » format).
+# One line per key: releases@dentalos-server-setup namespaces="dentalos-server-setup" ssh-ed25519 AAAA…
+# The maintainer adds the line printed by tools/new-signing-key.sh. Its fingerprint is ALSO published through an
+# independent channel (docs/installation.md § 2): always compare before trusting this file.
+# Official key, generated 2026-12-12 by the publisher. Fingerprint: SHA256:l15z2yB28clE8//+XiqwFzCmyM6vTlkil3RWpA6dP6M
+releases@dentalos-server-setup namespaces="dentalos-server-setup" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP0Wb4+7QhWgLCG6lsExS/gst6hIY3P7NuQSRlrwn9M5

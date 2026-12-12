@@ -1,0 +1,47 @@
+# Checklists — DentalOS Server Setup
+
+Cabinet : ____________________ Serveur : ____________________ Technicien : ____________________ Date : __________
+
+## 1. Préparation matérielle
+- [ ] Processeur x86-64 (x86-64-v2), mémoire ≥ 16 Go conseillés, SSD interne, SSD externe USB étiqueté (n° de série : ________)
+- [ ] BIOS : Restore on AC Power Loss = Power On · UEFI · démarrage SSD interne · USB désactivé ensuite · mot de passe BIOS remis
+- [ ] Onduleur : serveur + box branchés, autonomie mesurée : ____ min
+- [ ] Câble Ethernet, ventilation dégagée, emplacement hors de portée du public
+
+## 2. Préparation Ubuntu
+- [ ] Ubuntu Server 24.04 LTS amd64 installé · OpenSSH · compte administrateur personnel (sudo)
+- [ ] Partitionnement : `/` ≈ 60 Gio, `/home` ≈ 240 Gio, espace libre LVM conservé
+- [ ] Réservation DHCP dans la box : adresse ________________ · réseau ________________
+- [ ] Accès HTTPS sortant vers github.com, archive.ubuntu.com, download.docker.com, pkgs.tailscale.com
+
+## 3. Installation de Server Setup
+- [ ] Version précise : ________ · empreinte officielle comparée sur la fiche de confiance **et** le site
+- [ ] `ssh-keygen -Y verify` : Good signature · `sha256sum -c` : OK · `verify-release.sh` : VÉRIFICATION RÉUSSIE
+- [ ] `verify` : intégrité vérifiée · `self-install` fait · menu `1` diagnostic lu
+
+## 4. Préparation et sécurité
+- [ ] Configuration (menu `c`) : clé personnelle de l'administrateur, réseau, SSD
+- [ ] Préparation (menu `2`) terminée · verdict : ______________________
+- [ ] Nouvelle connexion SSH par clé réussie · mot de passe refusé · root refusé · `ssh confirm` fait
+- [ ] Pare-feu actif · accès des applications testé depuis un poste du LAN · `firewall confirm` fait
+- [ ] Mot de passe de console de l'administrateur défini et remis sous pli
+
+## 5. Environnements
+- [ ] Environnement ________ (profil ________) créé · `app verify` OK · plafonds : ____ / ____
+- [ ] Environnement ________ (profil ________) créé · `app verify` OK · plafonds : ____ / ____
+- [ ] `app conflicts` : aucun conflit · `app handoff` transmis à l'installateur de l'application
+
+## 6. Réseau et Tailscale
+- [ ] Tailnet **du cabinet** (jamais un autre) · serveur enrôlé par clé à usage unique
+- [ ] Services `svc:` définis et approuvés dans la console · commande Serve appliquée (boucle locale)
+- [ ] Accès LAN de secours testé sans Tailscale
+
+## 7. Livraison au client
+- [ ] Fiche d'accès imprimée (menu `9`) · appareils invités et approuvés · procédure de révocation expliquée
+- [ ] Rapport de conformité (menu `10`) joint · procès-verbal signé
+
+## 8. Qualification physique (avant toute version STABLE)
+- [ ] Redémarrage matériel : applications revenues seules
+- [ ] Démarrage sans Internet : accès LAN fonctionnel
+- [ ] Coupure secteur contrôlée (fenêtre autorisée) : redémarrage seul, aucune perte
+- [ ] SSD externe débranché puis rebranché : démarrage normal, rien écrit sur le SSD interne, montage revenu

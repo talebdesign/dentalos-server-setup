@@ -1,0 +1,40 @@
+# DentalOS Server Setup — EXPLICIT list of what may be published (archive and public repository).
+# One glob per line, matched against tracked files (git ls-files). Anything not listed here is never published.
+# Review every change of this file: it is the publication boundary (docs/publication.md).
+.gitattributes
+.gitignore
+LICENSE
+NOTICE
+README.md
+SECURITY.md
+CONTRIBUTING.md
+CHANGELOG.md
+VERSION
+bin/dentalos-server-setup
+bin/dentalos-server-check
+lib/*.sh
+steps/*.sh
+share/apparmor/rootlesskit
+share/systemd/*
+examples/server.conf.example
+examples/apps.d/*.conf
+keys/allowed_signers
+keys/README.md
+docs/*.md
+docs/manuel/*
+tests/run.sh
+tests/unit/*.sh
+tests/lab/scenarios.sh
+tests/witness-app/compose.yaml
+tests/release/*.sh
+tools/make-release.sh
+tools/sign-release.sh
+tools/verify-release.sh
+tools/new-signing-key.sh
+tools/new-signing-key.ps1
+tools/make-public-repo.sh
+tools/publish-files.sh
+publish/allowlist.txt
+tests/lab/recette-rc.sh
+tests/lab/docker-coexistence.sh
+tools/build-manual.py
