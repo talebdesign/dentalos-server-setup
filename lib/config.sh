@@ -10,13 +10,13 @@ DSS_CONFIG_VERSION_SUPPORTED=1
 
 DSS_SERVER_KEYS="DSS_CONFIG_VERSION SERVER_NAME TIMEZONE NTP_SERVERS ADMIN_USER ADMIN_PUBKEY_FILE ADMIN_SET_PASSWORD
 TECH_USERS UPDATE_POLICY SECURITY_UPDATES_AUTO LAN_SUBNETS LAN_INTERFACE SERVER_LAN_IP SSH_PORT SSH_DISABLE_PASSWORD
-SSH_ALLOW_GROUPS SSH_FROM SSH_AUTO_CONFIRM FAIL2BAN FIREWALL FIREWALL_ENABLE_ON_SHARED FIREWALL_AUTO_CONFIRM TAILSCALE TAILSCALE_HOSTNAME TAILSCALE_TAGS
+SSH_ALLOW_GROUPS SSH_FROM SSH_AUTO_CONFIRM FAIL2BAN FIREWALL FIREWALL_ACTIVATION FIREWALL_ENABLE_ON_SHARED FIREWALL_AUTO_CONFIRM TAILSCALE TAILSCALE_HOSTNAME TAILSCALE_TAGS
 TAILSCALE_AUTHKEY_FILE TAILSCALE_ACCEPT_DNS TAILNET_NAME EXTERNAL_DISK_UUID BACKUP_MOUNT RETENTION_DAYS DISK_WARN_PCT
-DISK_CRIT_PCT JOURNAL_MAX_USE APPS WAIT_ADDRESSES_TIMEOUT PORT_POOL SUBNET_POOL"
+DISK_CRIT_PCT JOURNAL_MAX_USE APPS WAIT_ADDRESSES_TIMEOUT PORT_POOL SUBNET_POOL HTTPS_PROXY NO_PROXY"
 
 DSS_APP_KEYS="APP_ID APP_KIND APP_USER APP_DESCRIPTION SSH_PUBKEY_FILE SSH_FROM MEMORY_MAX CPU_QUOTA TASKS_MAX
 PORT_BASE SUBNET_PREFIX EXPOSE BIND_ADDRESSES TAILSCALE_SERVICE BACKEND_PORT BACKUP_DAILY_GB DISK_BUDGET_GB
-DOCKER_POOL"
+DOCKER_POOL BACKUP_EXEMPT"
 
 dss_known_key() { local k; for k in $2; do [ "$k" = "$1" ] && return 0; done; return 1; }
 
@@ -45,13 +45,14 @@ dss_server_defaults() {
   : "${CFG_LAN_SUBNETS:=}" "${CFG_LAN_INTERFACE:=}" "${CFG_SERVER_LAN_IP:=}"
   : "${CFG_SSH_PORT:=22}" "${CFG_SSH_DISABLE_PASSWORD:=1}" "${CFG_SSH_ALLOW_GROUPS:=0}" "${CFG_SSH_FROM:=lan,tailscale}"
   : "${CFG_SSH_AUTO_CONFIRM:=0}" "${CFG_FIREWALL_AUTO_CONFIRM:=0}"
-  : "${CFG_FAIL2BAN:=1}" "${CFG_FIREWALL:=ufw}" "${CFG_FIREWALL_ENABLE_ON_SHARED:=0}"
+  : "${CFG_FAIL2BAN:=1}" "${CFG_FIREWALL:=ufw}" "${CFG_FIREWALL_ACTIVATION:=after-acceptance}" "${CFG_FIREWALL_ENABLE_ON_SHARED:=0}"
   : "${CFG_TAILSCALE:=install}" "${CFG_TAILSCALE_HOSTNAME:=}" "${CFG_TAILSCALE_TAGS:=}" "${CFG_TAILSCALE_AUTHKEY_FILE:=}"
   : "${CFG_TAILSCALE_ACCEPT_DNS:=0}" "${CFG_TAILNET_NAME:=}"
   : "${CFG_EXTERNAL_DISK_UUID:=}" "${CFG_BACKUP_MOUNT:=/mnt/dentalos-backup}" "${CFG_RETENTION_DAYS:=90}"
   : "${CFG_DISK_WARN_PCT:=80}" "${CFG_DISK_CRIT_PCT:=90}" "${CFG_JOURNAL_MAX_USE:=1G}"
   : "${CFG_APPS:=}" "${CFG_WAIT_ADDRESSES_TIMEOUT:=120}"
   : "${CFG_PORT_POOL:=61000-64900}" "${CFG_SUBNET_POOL:=10.249.64-10.249.250}"
+  : "${CFG_HTTPS_PROXY:=}" "${CFG_NO_PROXY:=}"
 }
 
 dss_bool() { case "$1" in 0 | 1) return 0 ;; *) return 1 ;; esac; }
@@ -72,6 +73,7 @@ dss_server_validate() {
   [[ "$CFG_SSH_PORT" =~ ^[0-9]{1,5}$ ]] && [ "$CFG_SSH_PORT" -ge 1 ] && [ "$CFG_SSH_PORT" -le 65535 ] || usage_die "SSH_PORT invalide"
   local s; for s in ${CFG_SSH_FROM//,/ }; do case "$s" in lan | tailscale | any) ;; *) valid_cidr "$s" || usage_die "SSH_FROM : lan, tailscale, any ou CIDR ($s)" ;; esac; done
   case "$CFG_FIREWALL" in ufw | skip) ;; *) usage_die "FIREWALL : ufw ou skip" ;; esac
+  case "$CFG_FIREWALL_ACTIVATION" in after-acceptance | during-setup) ;; *) usage_die "FIREWALL_ACTIVATION : after-acceptance ou during-setup" ;; esac
   case "$CFG_TAILSCALE" in install | skip) ;; *) usage_die "TAILSCALE : install ou skip" ;; esac
   [ -z "$CFG_TAILSCALE_HOSTNAME" ] || [[ "$CFG_TAILSCALE_HOSTNAME" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || usage_die "TAILSCALE_HOSTNAME invalide"
   local t; for t in ${CFG_TAILSCALE_TAGS//,/ }; do [[ "$t" =~ ^tag:[a-z0-9-]{1,60}$ ]] || usage_die "TAILSCALE_TAGS : tag:<nom> ($t)"; done
@@ -87,6 +89,10 @@ dss_server_validate() {
     && [ $(( BASH_REMATCH[1] % 100 )) -eq 0 ] || usage_die "PORT_POOL : <début>-<fin>, multiples de 100, dans 1100-65400"
   [[ "$CFG_SUBNET_POOL" =~ ^10\.([0-9]{1,3})\.([0-9]{1,3})-10\.([0-9]{1,3})\.([0-9]{1,3})$ ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[3]}" ] \
     || usage_die "SUBNET_POOL : 10.x.a-10.x.b (même second octet)"
+  # Optional outbound proxy (P5-D8: direct HTTPS by default). No credentials in the configuration (no « @ »).
+  [ -z "$CFG_HTTPS_PROXY" ] || { [[ "$CFG_HTTPS_PROXY" =~ ^https?://[A-Za-z0-9.-]+:([0-9]{1,5})/?$ ]] && [ "${BASH_REMATCH[1]}" -ge 1 ] && [ "${BASH_REMATCH[1]}" -le 65535 ]; } \
+    || usage_die "HTTPS_PROXY : http://<hôte>:<port> (sans identifiants)"
+  [[ "$CFG_NO_PROXY" =~ ^[A-Za-z0-9.,/:*-]*$ ]] || usage_die "NO_PROXY : liste d'hôtes, domaines ou réseaux séparés par des virgules"
   local a; for a in ${CFG_APPS//,/ }; do dss_valid_app_id "$a" || usage_die "APPS : identifiant invalide ($a)"; done
   local tu; for tu in ${CFG_TECH_USERS//,/ }; do
     [[ "$tu" =~ ^([a-z_][a-z0-9_-]{0,31}):(admin|tech):(/[^:]+)$ ]] || usage_die "TECH_USERS : <compte>:<admin|tech>:</chemin/clé.pub> ($tu)"
@@ -98,6 +104,30 @@ dss_load_server_config() { # [file]
   if [ -n "${1:-}" ] || [ -f "$f" ]; then dss_parse_kv "$f" CFG_ "$DSS_SERVER_KEYS"; DSS_CONFIG_FILE=$f; else DSS_CONFIG_FILE=defaults; fi
   dss_server_defaults
   dss_server_validate
+  dss_proxy_export
+}
+
+# ---- Optional outbound proxy ---------------------------------------------------------------------------------------
+# Direct connection by default. With HTTPS_PROXY: Server Setup's own downloads (curl, apt), APT for the automatic
+# updates, the rootless Docker daemon of each account (image pulls) and tailscaled use it; the loopback and the LAN
+# never do.
+dss_proxy_no() { printf 'localhost,127.0.0.1,::1%s%s' "${CFG_LAN_SUBNETS:+,$CFG_LAN_SUBNETS}" "${CFG_NO_PROXY:+,$CFG_NO_PROXY}"; }
+dss_proxy_export() {
+  [ -n "$CFG_HTTPS_PROXY" ] || return 0
+  export http_proxy=$CFG_HTTPS_PROXY https_proxy=$CFG_HTTPS_PROXY HTTP_PROXY=$CFG_HTTPS_PROXY HTTPS_PROXY=$CFG_HTTPS_PROXY
+  export no_proxy NO_PROXY; no_proxy=$(dss_proxy_no); NO_PROXY=$no_proxy
+}
+# dss_proxy_file <path> <mode> <owner|->: content on stdin, written when a proxy is configured; without one, a file
+# written earlier by Server Setup is removed. 0 = unchanged, 10 = written or removed (the service must reload it).
+dss_proxy_file() {
+  local real before; real=$(dss_path "$1"); before=$(cat "$real" 2>/dev/null || true)
+  if [ -n "$CFG_HTTPS_PROXY" ]; then write_file "$1" "$2" "$3" || return $?
+  else
+    cat >/dev/null
+    [ -f "$real" ] && grep -qF "$DSS_MARK" "$real" && act "retirer la configuration de proxy $1 (HTTPS_PROXY vide)" rm -f "$real"
+  fi
+  [ "$DSS_DRY_RUN" = 1 ] || [ "$(cat "$real" 2>/dev/null || true)" = "$before" ] || return 10
+  return 0
 }
 
 # ---- Application definition ------------------------------------------------------------------------------
@@ -108,14 +138,22 @@ dss_valid_user() {
 }
 
 dss_app_defaults() { # after parsing APP_*
-  : "${APP_APP_KIND:=generic}" "${APP_APP_USER:=$(printf '%s' "$APP_APP_ID" | tr '-' '_')}" "${APP_APP_DESCRIPTION:=}"
+  # A key given EMPTY (EXPOSE=, TAILSCALE_SERVICE=) means « none » and is kept: ${VAR-default} below, not ${VAR:-…}.
+  : "${APP_APP_KIND:=generic}" "${APP_APP_DESCRIPTION:=}"
   : "${APP_SSH_PUBKEY_FILE:=}" "${APP_SSH_FROM:=}" "${APP_TASKS_MAX:=4096}"
-  : "${APP_PORT_BASE:=auto}" "${APP_SUBNET_PREFIX:=auto}" "${APP_BIND_ADDRESSES:=}" "${APP_TAILSCALE_SERVICE:=}"
-  : "${APP_DOCKER_POOL:=auto}"
+  : "${APP_PORT_BASE:=auto}" "${APP_SUBNET_PREFIX:=auto}" "${APP_BIND_ADDRESSES:=}"
+  : "${APP_DOCKER_POOL:=auto}" "${APP_BACKUP_EXEMPT:=}"
+  # Defaults of an environment already registered are its registry values (app_prepare): flagged here.
+  DSS_APP_DEFAULTED=" "; [ -n "${APP_APP_USER:-}" ] || DSS_APP_DEFAULTED+="APP_USER "; [ -n "${APP_TAILSCALE_SERVICE+x}" ] || DSS_APP_DEFAULTED+="TAILSCALE_SERVICE "
   if [ "$APP_APP_KIND" = dentalos-local ]; then
-    : "${APP_MEMORY_MAX:=6G}" "${APP_CPU_QUOTA:=250%}" "${APP_EXPOSE:=54/tcp:lan,64/tcp:lan}" "${APP_BACKEND_PORT:=53}"
+    # DentalOS Local standards: account dentalos_local (STD-01), Tailscale service svc:dentalos (STD-07) when
+    # Tailscale is managed.
+    : "${APP_APP_USER:=dentalos_local}"
+    if [ "${CFG_TAILSCALE:-install}" = install ]; then : "${APP_TAILSCALE_SERVICE=svc:dentalos}"; else : "${APP_TAILSCALE_SERVICE:=}"; fi
+    : "${APP_MEMORY_MAX:=6G}" "${APP_CPU_QUOTA:=250%}" "${APP_EXPOSE=54/tcp:lan,64/tcp:lan}" "${APP_BACKEND_PORT:=53}"
     : "${APP_BACKUP_DAILY_GB:=0.2}" "${APP_DISK_BUDGET_GB:=80}"
   else
+    : "${APP_APP_USER:=$(printf '%s' "$APP_APP_ID" | tr '-' '_')}" "${APP_TAILSCALE_SERVICE:=}"
     : "${APP_MEMORY_MAX:=2G}" "${APP_CPU_QUOTA:=100%}" "${APP_EXPOSE:=}" "${APP_BACKEND_PORT:=}"
     : "${APP_BACKUP_DAILY_GB:=0.1}" "${APP_DISK_BUDGET_GB:=20}"
   fi
@@ -144,6 +182,15 @@ dss_app_validate() {
     [ "$ip" != 0.0.0.0 ] || usage_die "BIND_ADDRESSES : 0.0.0.0 refusé (adresse exacte)"
   done
   [ -z "$APP_TAILSCALE_SERVICE" ] || [[ "$APP_TAILSCALE_SERVICE" =~ ^svc:[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || usage_die "TAILSCALE_SERVICE : svc:<nom>"
+  case "$APP_BACKUP_EXEMPT" in '' | lab) ;; *) usage_die "BACKUP_EXEMPT : vide ou lab (laboratoire sans disque de sauvegarde, journalisé)" ;; esac
+  if [ "$APP_APP_KIND" = dentalos-local ]; then
+    # STD-06: the Installer takes the first address outside 100.64.0.0/10 as the LAN address; the firewall opens the
+    # first one. They must agree: the first address is the LAN address, never a Tailscale address.
+    local first=${APP_BIND_ADDRESSES%%,*}
+    [ -z "$first" ] || ! cidr_overlap "$first/32" 100.64.0.0/10 || usage_die "BIND_ADDRESSES : la première adresse doit être l'adresse LAN réservée, pas une adresse Tailscale ($first)"
+  else
+    [ -z "$APP_BACKUP_EXEMPT" ] || usage_die "BACKUP_EXEMPT : réservé à APP_KIND=dentalos-local"
+  fi
   [ -z "$APP_BACKEND_PORT" ] || [[ "$APP_BACKEND_PORT" =~ ^[0-9]{1,2}$ ]] || usage_die "BACKEND_PORT : décalage 0-99 dans le bloc de ports"
   [[ "$APP_BACKUP_DAILY_GB" =~ ^[0-9]+(\.[0-9]+)?$ ]] || usage_die "BACKUP_DAILY_GB : nombre (Go par jour)"
   [[ "$APP_DISK_BUDGET_GB" =~ ^[0-9]{1,5}$ ]] || usage_die "DISK_BUDGET_GB : nombre (Go)"

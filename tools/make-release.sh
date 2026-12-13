@@ -45,7 +45,8 @@ cat > "$out/manifest.json" <<EOF
   "build_date": "$iso",
   "repository": "https://github.com/talebdesign/dentalos-server-setup",
   "license": "Apache-2.0",
-  "compatibility": { "os": "Ubuntu Server", "os_versions": ["24.04"], "architectures": ["x86_64"] },
+  "compatibility": { "os": "Ubuntu Server", "os_versions": ["24.04"], "architectures": ["x86_64"],
+                     "handoff_version": 1, "dentalos_installer": "docs/contrat-installateurs.md#compatibilite" },
   "archive": { "file": "$n.tar.gz", "root": "$n/", "files": $nfiles },
   "files": [
 $(entry "$n.tar.gz"),

@@ -7,7 +7,7 @@
 | administrateur (`dentalos-admin`) | sudo | clé SSH individuelle ; mot de passe de **console** (secours local, saisi masqué, remis sous pli) |
 | technicien `admin` | sudo | sa propre clé |
 | technicien `tech` | aucun sudo, sauf `dentalos-server-check`, `audit`, `app list` (`/etc/sudoers.d/dentalos-server-setup`, validé par `visudo -c`) | sa propre clé |
-| compte d'application | **aucun** sudo, hors `docker`/`sudo`/`adm`/`lxd`, mot de passe verrouillé, dossier 700 | clé du technicien pour ce compte (`no-agent-forwarding,no-X11-forwarding`, `from=` possible) |
+| compte d'application | **aucun** sudo, hors `docker`/`sudo`/`adm`/`lxd`, mot de passe verrouillé, dossier 700 | clé du technicien pour ce compte (`no-agent-forwarding,no-X11-forwarding`, `from=` possible) ; obligatoire pour DentalOS Local, dont l'installateur se lance en session SSH **directe** du compte (jamais `sudo -iu` / `su`) |
 
 Aucun mot de passe universel ; aucune clé commune (contrôle : une clé présente sur plusieurs comptes = avertissement) ;
 aucune clé privée dans le dépôt, les scripts ou les supports (refus explicite d'un fichier contenant `PRIVATE KEY`).

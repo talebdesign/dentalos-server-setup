@@ -63,7 +63,7 @@ sur un serveur physique vierge.
 | `dentalos-server-setup-<v>.tar.gz` | un dossier racine, fichiers et dossiers seulement (ni lien ni fichier spécial), `MANIFEST.sha256` et `COMMIT` inclus ; reproductible (modes 644/755, propriétaire 0, date du commit, ordre trié) |
 | `verify-release.sh` | vérificateur du technicien |
 | `CHANGELOG.md` | notes de version |
-| `manifest.json` | produit, version, statut (`release-candidate` / `stable`), `commercially_qualified`, commit, date, compatibilité, archive (racine, nombre de fichiers), liste `files` (nom, taille, SHA-256), schémas, paramètres de signature |
+| `manifest.json` | produit, version, statut (`release-candidate` / `stable`), `commercially_qualified`, commit, date, compatibilité (système, `handoff_version`, renvoi vers `docs/contrat-installateurs.md#compatibilite`), archive (racine, nombre de fichiers), liste `files` (nom, taille, SHA-256), schémas, paramètres de signature |
 | `SHA256SUMS` | SHA-256 des quatre fichiers ci-dessus |
 | `manifest.json.sig`, `SHA256SUMS.sig` | signatures OpenSSH (`ssh-keygen -Y sign -n dentalos-server-setup`) |
 

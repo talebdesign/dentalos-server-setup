@@ -17,9 +17,14 @@ Règles générées (commentées `dss:…`) : SSH limité en débit depuis les r
 ports `EXPOSE` de chaque application depuis le LAN vers son adresse ; UDP 41641 (connexions Tailscale directes) depuis
 le LAN. Défaut : entrées refusées, sorties autorisées, routage inchangé. IPv4 et IPv6 (`IPV6=yes`).
 
+- **Quand** (`FIREWALL_ACTIVATION`) : `after-acceptance` (défaut) — l'étape 09 **prépare** les règles, UFW reste
+  inactif (diagnostic `ufw-active` en WARN) ; le technicien l'active après la recette des applications (accès LAN,
+  Tailscale, SSH) : `sudo dentalos-server-setup firewall enable` (menu **6 → 8**), avec tous les garde-fous ci-dessous,
+  désactivation automatique après 10 min et `firewall confirm`. `during-setup` : activé dès l'étape 09 (rc.4/rc.5).
 - UFW **jamais réinitialisé** ; s'il est actif : seules les règles manquantes sont ajoutées, défauts inchangés.
 - Serveur partagé et UFW inactif : **pas d'activation** sans `FIREWALL_ENABLE_ON_SHARED=1` après `firewall plan`
   (qui liste les services exposés que l'activation couperait).
+- Jamais activé sans chemin SSH prouvé (règle SSH utilisable, session en cours couverte).
 - Vérification des règles **effectives** dans le noyau (`iptables`/`ip6tables`), pas seulement dans UFW.
 - Docker rootless publie par un processus hôte : UFW le filtre. Le Docker **système** contourne UFW : ses ports
   publiés sont signalés.
@@ -28,9 +33,29 @@ le LAN. Défaut : entrées refusées, sorties autorisées, routage inchangé. IP
 
 ## Registre des ports et réseaux
 
-Chaque application reçoit un bloc de 100 ports (`61000-64900`, hors plage éphémère), un préfixe `10.249.x` pour ses
+Chaque application reçoit un bloc de 100 ports (`61000-64900`, hors plage éphémère ; DentalOS Local : `57400-57499`,
+base standard, s'il est libre, sinon un bloc de ce pool), un préfixe `10.249.x` pour ses
 réseaux internes fixes, un pool `10.2xx.0.0/16` pour les réseaux créés par son démon. Les blocs des instances
 DentalOS existantes (profils `instance.env`) et les ports en écoute sont exclus. `app list`, `app conflicts`.
+
+**Ports éphémères.** `57400-57499` est **dans** la plage où le noyau choisit le port local des connexions sortantes
+(`ip_local_port_range`, Ubuntu `32768-60999`) : au démarrage d'un service, un port du bloc peut, rarement, être déjà
+occupé par une connexion sortante. Protection : réserver le bloc (`net.ipv4.ip_local_reserved_ports`). C'est un réglage
+**global** du serveur : Server Setup ne l'applique jamais ; il le signale (préparation de l'environnement, contrôle
+`ephemeral-ports` en WARN) et affiche la commande, qui ajoute le bloc aux réservations existantes
+(`/etc/sysctl.d/60-dentalos-reserved-ports.conf`), à lancer par l'administrateur s'il le décide. Ce fichier fige la
+liste du moment : un fichier `sysctl.d` de numéro plus élevé qui fixe la même clé l'emporterait. Tant que le bloc n'est
+pas réservé, le diagnostic reste en READY WITH WARNINGS.
+
+## Proxy sortant (facultatif)
+
+Connexion HTTPS directe par défaut. `HTTPS_PROXY=http://<hôte>:<port>` (sans identifiants) : utilisé par les
+téléchargements de Server Setup, APT (dont les mises à jour automatiques), le démon Docker rootless de chaque compte
+et tailscaled ; jamais pour la boucle locale ni `LAN_SUBNETS` (exclusions supplémentaires : `NO_PROXY`). Pour les
+démons déjà lancés, un changement s'applique à leur prochain redémarrage ; `HTTPS_PROXY` vidé : fichiers retirés. Le
+fichier du démon Docker d'un compte est écrit (ou retiré) à la préparation de son environnement : après un changement
+de `HTTPS_PROXY`, relancer `app add` de chaque environnement ; celui de tailscaled, à l'étape 12.
+Diagnostic : `net-proxy` (INFO).
 
 ## Tailscale (étape 12)
 

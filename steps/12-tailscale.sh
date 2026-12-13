@@ -35,6 +35,14 @@ step_12_apply() {
     act "actualiser les index APT" dss_apt_env apt-get update -q
     act "installer tailscale" dss_apt_env apt-get install -y -q --no-upgrade tailscale
   else say "tailscale $(dss_pkg_version tailscale) déjà installé (non mis à niveau ici)"; fi
+  local prc=0; dss_proxy_file /etc/systemd/system/tailscaled.service.d/50-dentalos-proxy.conf 644 - <<EOF || prc=$?
+$DSS_MARK (step 12): optional outbound proxy (HTTPS_PROXY) for tailscaled
+[Service]
+Environment="HTTPS_PROXY=$CFG_HTTPS_PROXY" "HTTP_PROXY=$CFG_HTTPS_PROXY" "NO_PROXY=$(dss_proxy_no)"
+EOF
+  [ "$prc" = 0 ] || [ "$prc" = 10 ] || die "configuration du proxy de tailscaled impossible"
+  if [ "$prc" = 10 ]; then systemctl daemon-reload
+    systemctl is-active --quiet tailscaled 2>/dev/null && warn "proxy de tailscaled modifié : appliqué au prochain redémarrage de tailscaled (coupure brève de l'accès Tailscale : console ou LAN)"; fi
   systemctl is-enabled --quiet tailscaled 2>/dev/null || act "activer tailscaled" systemctl enable --now tailscaled.service
 
   # Enrollment: only with an auth key, never stored, never in argv.

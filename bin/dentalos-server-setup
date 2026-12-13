@@ -27,8 +27,8 @@
 #   app witness-deploy <id> | app witness-remove <id>     witness application (tests)
 #   access-sheet <id>            client access sheet (Markdown + printable HTML, no secret)
 #   ssh confirm | ssh rollback | ssh list | ssh revoke <key.pub | SHA256:…>
-#   firewall plan | firewall confirm | firewall rollback
-#   storage disks | layout | lvm-help | format <device>   (layout/lvm-help: read-only; format: typed confirmation)
+#   firewall plan | firewall enable | firewall confirm | firewall rollback   (enable: after the applications' acceptance)
+#   storage disks | layout | lvm-help | format <device> | adopt <id>   (format, adopt: typed confirmation)
 #   checklist                    manual checklist (BIOS, power cut, UPS)
 #   self-install                 installs this version in /opt/dentalos-server-setup (+ /usr/local/sbin links)
 #   verify                       integrity of this copy (MANIFEST.sha256)
@@ -221,9 +221,9 @@ case "$DSS_CMD" in
     case "${1:-}" in confirm) dss_ssh_confirm; rc=$? ;; rollback) dss_ssh_rollback; rc=$? ;; list) dss_ssh_list ;; revoke) dss_lock; dss_ssh_revoke "${2:?ssh revoke <clé.pub|SHA256:…>}"; rc=$? ;;
       *) usage_die "ssh confirm|rollback|list|revoke" ;; esac ;;
   firewall) need_root; load_config
-    case "${1:-}" in plan) dss_fw_plan ;; confirm) dss_fw_confirm; rc=$? ;; rollback) dss_fw_rollback; rc=$? ;; *) usage_die "firewall plan|confirm|rollback" ;; esac ;;
+    case "${1:-}" in plan) dss_fw_plan ;; enable) dss_lock; dss_fw_enable_cmd; rc=$? ;; confirm) dss_fw_confirm; rc=$? ;; rollback) dss_fw_rollback; rc=$? ;; *) usage_die "firewall plan|enable|confirm|rollback" ;; esac ;;
   storage) need_root; load_config
-    case "${1:-}" in disks) dss_storage_disks ;; layout) dss_storage_layout ;; lvm-help) dss_lvm_procedure ;; format) dss_lock; dss_storage_format "${2:?storage format <périphérique>}"; rc=$? ;; *) usage_die "storage disks|layout|lvm-help|format <périphérique>" ;; esac ;;
+    case "${1:-}" in disks) dss_storage_disks ;; layout) dss_storage_layout ;; lvm-help) dss_lvm_procedure ;; format) dss_lock; dss_storage_format "${2:?storage format <périphérique>}"; rc=$? ;; adopt) dss_lock; dss_storage_adopt "${2:?storage adopt <identifiant>}"; rc=$? ;; *) usage_die "storage disks|layout|lvm-help|format <périphérique>|adopt <identifiant>" ;; esac ;;
   checklist) step_01_manual_checklist ;;
   self-install) cmd_self_install; rc=$? ;;
   verify) cmd_verify; rc=$? ;;

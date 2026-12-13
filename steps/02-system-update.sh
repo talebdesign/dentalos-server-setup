@@ -25,6 +25,12 @@ step_02_apply() {
   local snap_before; snap_before=$(dss_path "$DSS_VAR/state/packages-before-${DSS_RUN_STAMP}.txt")
   if [ "$DSS_DRY_RUN" != 1 ]; then mkdir -p "$(dirname "$snap_before")"; dpkg-query -W -f='${Package} ${Version}\n' > "$snap_before" 2>/dev/null || true; fi
 
+  local rc=0; dss_proxy_file /etc/apt/apt.conf.d/51dentalos-proxy 644 - <<EOF || rc=$?
+$DSS_MARK (step 02): optional outbound proxy (HTTPS_PROXY), APT and the automatic updates
+Acquire::http::Proxy "$CFG_HTTPS_PROXY";
+Acquire::https::Proxy "$CFG_HTTPS_PROXY";
+EOF
+  [ "$rc" = 0 ] || [ "$rc" = 10 ] || die "configuration du proxy APT impossible"
   act "actualiser les index APT" dss_apt_env apt-get update -q
   case "$pol" in
     full)

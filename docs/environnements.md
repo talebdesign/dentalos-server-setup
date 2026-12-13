@@ -23,6 +23,20 @@ mémoire/CPU/tâches, dossier de sauvegarde, ordre de démarrage, règles de par
 
 Les conventions de DentalOS Local ne sont pas imposées aux autres profils.
 
+## DentalOS Local : exigences
+
+Vérifiées **avant** toute réservation ou création de compte :
+
+- **SSD de sauvegarde branché et configuré avant** de préparer un environnement client : `EXTERNAL_DISK_UUID`
+  renseigné et `BACKUP_MOUNT=/mnt/dentalos-backup`, sinon refus. Laboratoire sans disque uniquement :
+  `BACKUP_EXEMPT=lab` dans la définition (avertissement journalisé, contrôle `<id>:backup-exempt`, installateur
+  avec `--lab 1`) ; jamais chez un client.
+- **Clé SSH** du technicien pour le compte (`SSH_PUBKEY_FILE`) : l'installateur se lance dans une session SSH
+  **directe** du compte (`ssh dentalos_local@<serveur>`), jamais par `sudo -iu` ni `su` (bus systemd utilisateur requis).
+- Bloc de ports `57400-57499` s'il est libre ; sinon le premier bloc libre de `PORT_POOL`, annoncé.
+- Un dossier de sauvegarde `/mnt/dentalos-backup/<compte>` qui appartient à un autre propriétaire arrête la
+  préparation : voir [stockage.md](stockage.md) (`storage adopt`).
+
 ## Sans menu
 
 ```sh
@@ -36,6 +50,7 @@ sudo dentalos-server-setup app add /etc/dentalos-server/apps.d/monapp.conf
 
 ```sh
 sudo dentalos-server-setup app handoff <id>     # paramètres et commandes pour l'installateur de l'application
+sudo dentalos-server-setup firewall enable      # après la recette des applications (FIREWALL_ACTIVATION=after-acceptance)
 sudo dentalos-server-setup app list             # inventaire : comptes, plages, ports, sous-réseaux, services
 sudo dentalos-server-setup access-sheet <id>    # fiche d'accès client (imprimable, sans secret)
 ```
@@ -43,3 +58,7 @@ sudo dentalos-server-setup access-sheet <id>    # fiche d'accès client (imprima
 Règles : un compte existant hors du registre n'est jamais repris (choisir un autre nom) ; ajouter un environnement
 ne redémarre ni ne modifie les autres ; relancer `app add` conserve les réservations ; la désinstallation n'est
 jamais automatique (`app uninstall-plan <id>` affiche le plan, les sauvegardes sont conservées).
+
+Serveur partagé existant (autres applications déjà en service) : **jamais `init`** (toutes les étapes), qui
+modifierait pour tout l'hôte SSH, journald, fail2ban et un fuseau encore en `UTC` ; ajouter l'environnement par
+`app add` (ou le menu **3**) seulement.

@@ -6,7 +6,7 @@
 # every stub logs its call to $DSS_TEST_LOG and prints tests/.tmp/<test>/out/<command> when present.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/.." && pwd)
-TMP="$HERE/.tmp"; rm -rf "$TMP"; mkdir -p "$TMP"
+TMP="$HERE/.tmp/run.$$"; rm -rf "$TMP"; mkdir -p "$TMP"
 PASS=0 FAIL=0 FAILED=()
 FILTER=${1:-}
 

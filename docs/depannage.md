@@ -16,9 +16,17 @@ Journal : `/var/log/dentalos-server/setup.log` (600). Rapports : `/var/log/denta
 | « n'a pas de clé SSH valide » (08) | clé absente, permissions (`~` ou `~/.ssh` ouverts en écriture) | `chmod 700 ~/.ssh; chmod 600 ~/.ssh/authorized_keys`, propriétaire = le compte |
 | plus d'accès SSH après durcissement | test non fait avant `ssh confirm` | attendre 10 min (retour arrière automatique) ; sinon console : `sudo dentalos-server-setup ssh rollback` |
 | plus d'accès après activation d'UFW | règle manquante | 10 min (désactivation automatique) ; console : `sudo dentalos-server-setup firewall rollback` |
+| « UFW préparé, non activé » (WARN) | `FIREWALL_ACTIVATION=after-acceptance` (défaut) : activation laissée au technicien | après la recette des applications : `sudo dentalos-server-setup firewall enable` (menu **6 → 8**), test d'une nouvelle connexion, `firewall confirm` |
 | « UFW inactif (serveur partagé) » | protection : l'activation couperait d'autres services | `sudo dentalos-server-setup firewall plan`, décider, `FIREWALL_ENABLE_ON_SHARED=1` |
 | « le compte X existe déjà hors du registre » | compte d'une autre application | choisir un autre `APP_USER` ; jamais de reprise d'un environnement existant |
-| « opération DentalOS en cours (verrou …) » | installation / mise à jour / migration en cours | attendre la fin ; `dentalos-update.sh status` |
+| « opération DentalOS en cours (verrou …) » | installation / mise à jour / migration / sauvegarde quotidienne en cours | attendre la fin ; `dentalos-update.sh status` |
+| « disque de sauvegarde externe obligatoire pour DentalOS Local » | `EXTERNAL_DISK_UUID` vide | brancher le SSD, `storage disks`, `EXTERNAL_DISK_UUID`, `step 11`, puis relancer ; laboratoire seulement : `BACKUP_EXEMPT=lab` |
+| « BACKUP_MOUNT=… refusé » | point de montage non standard | remettre `/mnt/dentalos-backup` avec l'éditeur (configuration **et** ligne de `/etc/fstab`) |
+| « SSH_PUBKEY_FILE obligatoire pour DentalOS Local » | aucune clé pour le compte | fournir la clé publique du technicien (`SSH_PUBKEY_FILE`) |
+| « … existe déjà et appartient à … » (DentalOS Local) | dossier de sauvegarde d'un autre propriétaire | dossier d'un serveur précédent : `sudo dentalos-server-setup storage adopt <id>`, puis relancer `app add` ; refusé si le dossier contient des entrées d'un autre propriétaire ou des liens physiques ; sinon examiner, ne rien supprimer |
+| « /etc/fstab monte le disque de sauvegarde sur … » | point de montage de `/etc/fstab` ≠ `BACKUP_MOUNT` | rien n'a été modifié ; corriger les deux ensemble avec l'éditeur, puis `step 11` |
+| `<id>:image-store` FAIL | `daemon.json` du compte sans magasin containerd | ajouter `"features": { "containerd-snapshotter": true }` à `~/.config/docker/daemon.json` du compte, puis redémarrer son démon hors activité |
+| téléchargements en échec derrière un proxy | proxy obligatoire sur le site | `HTTPS_PROXY=http://<hôte>:<port>` (sans identifiants), relancer l'étape (APT : 02 ; tailscaled : 12) et `app add` de chaque environnement (démon Docker) ; démons déjà lancés : appliqué à leur prochain redémarrage |
 | « mettrait à niveau le moteur Docker SYSTÈME » | un Docker système sert d'autres applications | planifier avec leurs responsables ; rien n'a été installé |
 | démon rootless injoignable | session systemd du compte absente | `sudo loginctl enable-linger <compte>` ; `sudo systemctl start user@<uid>` ; `sudo dentalos-server-setup app verify <id>` |
 | autotest Compose en échec | image `busybox` injoignable (Internet), port pris | `app verify <id> --selftest` après correction |
@@ -30,5 +38,9 @@ Journal : `/var/log/dentalos-server/setup.log` (600). Rapports : `/var/log/denta
 | service `svc:` non servi | commande Serve non appliquée / non approuvée | `sudo dentalos-server-setup access-sheet <id>` (commandes) ; approbation dans la console |
 | « REDÉMARRAGE NÉCESSAIRE » | noyau mis à jour | planifier avec le propriétaire, hors heures d'ouverture ; jamais automatique |
 
-Accès de secours local : clavier + écran, compte administrateur et son mot de passe de console (remis au
-propriétaire sous pli), `sudo dentalos-server-setup ssh rollback` / `firewall rollback`.
+Accès de secours : console locale (clavier + écran, compte administrateur et son mot de passe de console, remis au
+propriétaire sous pli) ; retours arrière automatiques de 10 min sans confirmation (SSH, pare-feu) ; SSH par
+`tailscale0` (règle SSH dédiée, `SSH_FROM` avec `tailscale`, défaut) si le LAN est coupé. Puis `sudo dentalos-server-setup ssh rollback` / `firewall rollback`.
+
+L'étape 11 détecte désormais une ligne `/etc/fstab` du disque de sauvegarde qui pointe vers un autre point de montage
+que `BACKUP_MOUNT` (défaut DSS-D01 des rc.4/rc.5, qui ne le voyaient pas).

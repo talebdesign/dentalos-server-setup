@@ -72,6 +72,8 @@ m_ssh_rollback() { load_config; dss_ssh_rollback; }
 m_ssh_revoke() { load_config; dss_lock; dss_ssh_revoke "$1"; }
 m_fw_confirm() { load_config; dss_fw_confirm; }
 m_fw_rollback() { load_config; dss_fw_rollback; }
+m_fw_enable() { load_config; dss_lock; dss_fw_enable_cmd; }
+m_adopt() { load_config; dss_lock; dss_storage_adopt "$1"; }
 m_format() { load_config; dss_lock; dss_storage_format "$1"; }
 
 # ---- configuration wizard ------------------------------------------------------------------------------------
@@ -274,7 +276,8 @@ menu_ssh() {
 menu_network() {
   while :; do
     ui_title "Réseau, pare-feu et Tailscale"
-    echo "  1) Plan du pare-feu (lecture seule)   2) Appliquer le pare-feu (étape 09)   3) Confirmer le pare-feu   4) Désactiver UFW"
+    echo "  1) Plan du pare-feu (lecture seule)   2) Préparer les règles (étape 09)   3) Confirmer le pare-feu   4) Désactiver UFW"
+    echo "  8) Activer le pare-feu (APRÈS la recette des applications)"
     echo "  5) Installer / enrôler Tailscale (étape 12)   6) Commandes Tailscale Serve d'un environnement   7) Diagnostic réseau   0) Retour"
     local c id; read -r -p "Choix : " c || return
     case "$c" in
@@ -282,6 +285,7 @@ menu_network() {
       2) ui_yes "Appliquer les règles (UFW jamais réinitialisé) ?" && ui_run "Pare-feu" cmd_step 09 ;;
       3) ui_run "Confirmation pare-feu" m_fw_confirm ;;
       4) ui_yes "Désactiver UFW (règles conservées) ?" && ui_run "UFW" m_fw_rollback ;;
+      8) ui_yes "Recette des applications faite (accès LAN, Tailscale, SSH) ? Activer UFW maintenant ?" && ui_run "Activation du pare-feu" m_fw_enable ;;
       5) ui_run "Tailscale" cmd_step 12 ;;
       6) ui_ask id "Identifiant" "" && ( load_config; dss_reg_load "$id" && dss_ts_serve_commands ) ;;
       7) ( load_config; DSS_CHK=(); dss_network_check ) ;;
@@ -295,7 +299,8 @@ menu_storage() {
   while :; do
     ui_title "Stockage et sauvegardes"
     echo "  1) Organisation des disques et LVM (lecture seule)   2) Disques candidats au SSD de sauvegarde"
-    echo "  3) Appliquer le stockage (étape 11)   4) Formater un SSD de sauvegarde (IRRÉVERSIBLE)   5) Procédure d'extension LVM   0) Retour"
+    echo "  3) Appliquer le stockage (étape 11)   4) Formater un SSD de sauvegarde (IRRÉVERSIBLE)   5) Procédure d'extension LVM"
+    echo "  6) Reprendre le dossier de sauvegarde d'un serveur précédent (reprise après sinistre)   0) Retour"
     local c d; read -r -p "Choix : " c || return
     case "$c" in
       1) ( load_config; dss_storage_layout ) ;;
@@ -303,6 +308,7 @@ menu_storage() {
       3) ui_run "Stockage" cmd_step 11 ;;
       4) ui_ask d "Périphérique (de préférence /dev/disk/by-id/usb-…)" "" && ui_run "Formatage" m_format "$d" ;;
       5) dss_lvm_procedure ;;
+      6) ui_ask d "Identifiant de l'environnement" "" && ui_run "Reprise du dossier de sauvegarde" m_adopt "$d" ;;
       0 | q | '') return ;;
     esac
     ui_pause

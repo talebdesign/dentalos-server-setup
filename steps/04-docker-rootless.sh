@@ -127,14 +127,34 @@ app_engine_setup() {
   # Docker never overlap the LAN or another application). An existing file (written by the application's own tools) is kept.
   local dj="$home/.config/docker/daemon.json"
   if [ -f "$(dss_path "$dj")" ]; then
-    grep -q default-address-pools "$(dss_path "$dj")" || warn "$dj existe sans « default-address-pools » : conservé (pools Docker par défaut, à vérifier)"
-  elif [ "$R_DOCKER_POOL" != keep ]; then
+    grep -q default-address-pools "$(dss_path "$dj")" || [ "$R_DOCKER_POOL" = keep ] || warn "$dj existe sans « default-address-pools » : conservé (pools Docker par défaut, à vérifier)"
+  elif [ "$R_DOCKER_POOL" = keep ] && [ "$R_APP_KIND" = dentalos-local ]; then
+    # pools kept as they are (DOCKER_POOL=keep); only the containerd image store required by the installer
     dss_mkdir "$home/.config" 700 "$u:$u"; dss_mkdir "$home/.config/docker" 700 "$u:$u"
     write_file "$dj" 644 "$u:$u" <<EOF
 { "log-driver": "local", "log-opts": { "max-size": "10m", "max-file": "5" },
-  "default-address-pools": [ { "base": "$R_DOCKER_POOL", "size": 24 } ] }
+  "features": { "containerd-snapshotter": true } }
+EOF
+  elif [ "$R_DOCKER_POOL" != keep ]; then
+    dss_mkdir "$home/.config" 700 "$u:$u"; dss_mkdir "$home/.config/docker" 700 "$u:$u"
+    # DentalOS Local: containerd image store (image identity = signed digest), required by its commercial installer.
+    local feat=""; [ "$R_APP_KIND" != dentalos-local ] || feat=$',
+  "features": { "containerd-snapshotter": true }'
+    write_file "$dj" 644 "$u:$u" <<EOF
+{ "log-driver": "local", "log-opts": { "max-size": "10m", "max-file": "5" },
+  "default-address-pools": [ { "base": "$R_DOCKER_POOL", "size": 24 } ]$feat }
 EOF
   fi
+  # Optional outbound proxy for the image pulls of this account's daemon (user unit drop-in).
+  local prc=0 sd
+  for sd in "$home/.config/systemd" "$home/.config/systemd/user" "$home/.config/systemd/user/docker.service.d"; do
+    [ -d "$(dss_path "$sd")" ] || [ -z "$CFG_HTTPS_PROXY" ] || dss_mkdir "$sd" 755 "$u:$u"; done
+  dss_proxy_file "$home/.config/systemd/user/docker.service.d/50-dentalos-proxy.conf" 644 "$u:$u" <<EOF || prc=$?
+$DSS_MARK (step 04): optional outbound proxy (HTTPS_PROXY) for image pulls
+[Service]
+Environment="HTTPS_PROXY=$CFG_HTTPS_PROXY" "HTTP_PROXY=$CFG_HTTPS_PROXY" "NO_PROXY=$(dss_proxy_no)"
+EOF
+  [ "$prc" = 0 ] || [ "$prc" = 10 ] || die "configuration du proxy du démon Docker de $u impossible"
   if [ "$DSS_DRY_RUN" = 1 ]; then
     act "démarrer le gestionnaire systemd de $u (linger)" systemctl start "user@$uid.service"
     act "installer le démon Docker rootless de $u" dss_as_user "$u" dockerd-rootless-setuptool.sh install
@@ -145,6 +165,8 @@ EOF
   [ -S "/run/user/$uid/bus" ] || die "session systemd de $u indisponible (/run/user/$uid/bus)"
   if dss_as_user "$u" docker info --format '{{json .SecurityOptions}}' 2>/dev/null | grep -q rootless; then
     say "démon Docker rootless de $u déjà actif (/run/user/$uid/docker.sock)"
+    if [ "$prc" = 10 ]; then dss_as_user "$u" systemctl --user daemon-reload
+      warn "proxy du démon Docker de $u modifié : appliqué au prochain redémarrage de son docker.service (en $u : systemctl --user restart docker, hors activité)"; fi
   else
     act "installer le démon Docker rootless de $u" dss_as_user "$u" dockerd-rootless-setuptool.sh install
   fi
@@ -180,7 +202,7 @@ app_engine_check() { # registry in R_*
   if [ "$R_APP_KIND" = dentalos-local ]; then
     local store; store=$(dss_as_user "$u" docker info --format '{{json .DriverStatus}}' 2>/dev/null)
     case "$store" in *io.containerd.snapshotter*) chk 04 "$R_APP_ID:image-store" reco OK "magasin d'images containerd (exigé par l'installateur DentalOS Local)" ;;
-      *) chk 04 "$R_APP_ID:image-store" reco WARN "magasin d'images Docker classique : l'installateur commercial DentalOS Local exige le magasin containerd (Docker Engine ≥ 29, « features.containerd-snapshotter »)" ;; esac
+      *) chk 04 "$R_APP_ID:image-store" block FAIL "magasin d'images Docker classique : l'installateur commercial DentalOS Local exige le magasin containerd (Docker Engine ≥ 29, « features.containerd-snapshotter » dans ~/.config/docker/daemon.json)" ;; esac
   fi
 }
 

@@ -18,7 +18,7 @@
 | Diagnostic initial (verdict) | | |
 | Préparation : 13 étapes | | |
 | SSH : clé OK, mot de passe et root refusés, confirmé | | |
-| Pare-feu actif, confirmé | | |
+| Pare-feu activé après la recette (`firewall enable`), confirmé | | |
 | Environnements créés (identifiants) | | |
 | Diagnostic final (READY / READY WITH WARNINGS / NOT READY) | | |
 | Accès LAN testé | | |

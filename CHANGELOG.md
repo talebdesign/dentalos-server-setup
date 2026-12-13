@@ -1,5 +1,62 @@
 # Changelog
 
+## 1.0.0-rc.6 — 2026-12-13
+
+Candidate consolidée : reprend les changements de la 1.0.0-rc.5 (**jamais publiée**, ci-dessous) et aligne Server
+Setup sur les standards de DentalOS Local et sur les arbitrages de l'audit croisé. Schéma de configuration v1,
+`handoff.env` v1 et codes de sortie inchangés ; nouvelles clés facultatives.
+- **DentalOS Local** (`APP_KIND=dentalos-local`) : compte par défaut `dentalos_local` ; service Tailscale par défaut
+  `svc:dentalos` si `TAILSCALE=install` ; une clé donnée **vide** (`EXPOSE=`, `TAILSCALE_SERVICE=`) signifie « aucun » ;
+  la première adresse de `BIND_ADDRESSES` doit être l'adresse LAN (refus d'une adresse de `100.64.0.0/10`) ; bloc de
+  ports `57400-57499` s'il est libre, sinon le premier bloc libre de `PORT_POOL` (annoncé). Autres profils inchangés.
+  Ces défauts ne modifient jamais un environnement déjà enregistré (compte et service Tailscale du registre conservés).
+- **SSD de sauvegarde obligatoire** pour DentalOS Local : sans `EXTERNAL_DISK_UUID`, ou avec un `BACKUP_MOUNT` autre
+  que `/mnt/dentalos-backup`, la préparation s'arrête avant toute réservation. Exception de laboratoire seulement :
+  `BACKUP_EXEMPT=lab` (journalisée, contrôle `<id>:backup-exempt`, commande de l'installateur avec `--lab 1`).
+  Diagnostic : `backup-disk` et `<id>:backup-std` deviennent bloquants (FAIL).
+- **Clé SSH obligatoire** pour le compte DentalOS Local (`SSH_PUBKEY_FILE` à la création ; environnement existant :
+  fichier ou `authorized_keys` non vide) : l'installateur se lance dans une session SSH **directe** du compte.
+- Dossier de sauvegarde existant appartenant à un autre compte : la préparation DentalOS Local s'arrête (au lieu
+  d'un `DSS_BACKUP_DIR` vide). Nouvelle commande `storage adopt <id>` (menu Stockage → 6) : reprise, après
+  confirmation tapée, du dossier laissé par un serveur précédent (propriétaire sans compte sur ce serveur).
+- **DSS-D01 corrigé** : l'étape 11 compare le point de montage de la ligne `/etc/fstab` du disque de sauvegarde avec
+  `BACKUP_MOUNT` et s'arrête sans rien modifier s'ils diffèrent ; contrôle `backup-fstab` en FAIL.
+- **Pare-feu** : nouvelle clé `FIREWALL_ACTIVATION` — `after-acceptance` (défaut) : l'étape 09 prépare les règles
+  sans activer UFW, activation par `firewall enable` (menu Réseau → 8) après la recette des applications, avec les
+  mêmes garde-fous ; `during-setup` : comportement des rc.4/rc.5. Un UFW déjà actif reste
+  actif (règles manquantes ajoutées, comme avant).
+- Commandes affichées pour DentalOS Local : kit signé et paquet de version (`--release`), modes A et B ; plus de
+  `git clone` ni de `--dentalos-ref`.
+- Démon Docker de DentalOS Local : `daemon.json` avec `"features": { "containerd-snapshotter": true }` ; contrôle
+  `<id>:image-store` bloquant.
+- Verrous DentalOS : aussi `.backup.lock`, et dossier d'état du profil (`DLI_DIR_STATE` / `DLI_ROOT`).
+- `handoff.env` v1 : `DSS_DOCKER_POOL` omis si `DOCKER_POOL=keep`. `manifest.json` : `compatibility.handoff_version`
+  et renvoi vers la matrice [Compatibilité](docs/contrat-installateurs.md#compatibilite).
+- Proxy sortant **facultatif** (`HTTPS_PROXY`, `NO_PROXY`) : téléchargements de l'outil, APT, démons Docker
+  rootless, tailscaled ; connexion directe par défaut ; contrôle `net-proxy` (INFO).
+- Documentation : ne jamais lancer `init` sur un serveur partagé existant (`app add`) ; accès de secours ; SSD
+  branché avant de préparer un environnement DentalOS Local client.
+
+## 1.0.0-rc.5 — 2026-12-13 (non publiée)
+
+Version corrective, limitée à l'alignement du dossier de sauvegarde sur DentalOS Installer (standard STD-09 de
+DentalOS Local : une instance client utilise exactement `/mnt/dentalos-backup/<compte Linux>`, tout autre dossier
+est refusé).
+- Étape 11 : le dossier de sauvegarde d'un environnement **DentalOS Local** sur le SSD externe porte le nom de son
+  **compte** (`/mnt/dentalos-backup/dentalos_local`) et non plus celui de son identifiant (`/mnt/dentalos-backup/cabinet`
+  en rc.4). Les autres applications (Sanad, personnalisées) gardent leur dossier au nom de l'identifiant, inchangé.
+  Propriétaire le compte, mode 700, inchangés ; montage par UUID, `nofail` et point de montage immuable en l'absence du
+  disque, inchangés.
+- Environnement DentalOS Local préparé par une version antérieure : l'étape 11 met à jour le registre et `handoff.env`
+  (`DSS_BACKUP_DIR`), et réessaie à chaque passage tant que `handoff.env` n'est pas aligné ; jamais pendant une
+  opération DentalOS en cours (verrou) ; l'ancien dossier est conservé tel quel (jamais déplacé ni supprimé), signalé,
+  et cité dans le plan de désinstallation. Un dossier existant qui appartient à un autre compte (ou à root et non vide)
+  n'est jamais repris. La simulation annonce la mise à jour du registre et de `handoff.env`.
+- Le registre et `handoff.env` sont aussi mis à jour quand le disque de sauvegarde est configuré après la création de
+  l'environnement (en rc.4, `DSS_BACKUP_DIR` restait vide dans ce cas).
+- Diagnostic : contrôles `<id>:backup-dir`, `<id>:backup-legacy`, `<id>:backup-handoff` (registre **et** `handoff.env`),
+  `<id>:backup-std` (`BACKUP_MOUNT` autre que `/mnt/dentalos-backup` pour DentalOS Local).
+
 ## 1.0.0-rc.4 — 2026-12-11
 
 Distribution autonome : Server Setup est téléchargé depuis les releases GitHub et lancé manuellement par le

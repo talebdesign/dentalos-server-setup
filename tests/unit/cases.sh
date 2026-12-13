@@ -2,6 +2,20 @@
 # shellcheck shell=bash disable=SC2317
 
 conf_example() { cp "$ROOT/examples/server.conf.example" "$T/server.conf"; sed -i 's#^ADMIN_PUBKEY_FILE=.*#ADMIN_PUBKEY_FILE=#' "$T/server.conf"; chmod 644 "$T/server.conf"; }
+fake_pubkey() { printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGZha2Uta2V5LWZvci11bml0LXRlc3RzLW9ubHkwMDAw labo (fictif)\n' > "$T/tech.pub"; echo "$T/tech.pub"; }
+prepare_stubs() { printf 'install ok installed' > "$T/out/dpkg-query"
+  cat > "$STUBS/useradd" <<'EOF'
+#!/bin/bash
+printf 'useradd %s\n' "$*" >> "$DSS_TEST_LOG"; u=${@: -1}; n=$(( $(awk -F: 'END { print NR }' "$DSS_SYSROOT/etc/passwd") + 1000 ))
+printf '%s:x:%s:%s::/home/%s:/bin/bash\n' "$u" "$n" "$n" "$u" >> "$DSS_SYSROOT/etc/passwd"; mkdir -p "$DSS_SYSROOT/home/$u"
+EOF
+  cat > "$STUBS/usermod" <<'EOF'
+#!/bin/bash
+printf 'usermod %s\n' "$*" >> "$DSS_TEST_LOG"
+case "$1" in --add-subuids) printf '%s:%s:%s\n' "$3" "${2%-*}" 65536 >> "$DSS_SYSROOT/etc/subuid" ;; --add-subgids) printf '%s:%s:%s\n' "$3" "${2%-*}" 65536 >> "$DSS_SYSROOT/etc/subgid" ;; esac
+EOF
+  chmod +x "$STUBS/useradd" "$STUBS/usermod"
+  app_engine_setup() { :; }; app_compose_selftest() { :; }; app_systemd_setup() { :; }; app_firewall_apply() { :; }; }
 
 # ---- configuration ---------------------------------------------------------------------------------------------
 t_config_example_valid() { load_libs; conf_example; dss_load_server_config "$T/server.conf"
@@ -27,7 +41,21 @@ t_app_def_reserved_user_refused() { load_libs; dss_load_server_config ""
   ( dss_load_app_def "" APP_ID=x1 APP_USER=root ) >/dev/null 2>&1; assert '[ $? -eq 2 ]'
   ( dss_load_app_def "" APP_ID=x1 APP_USER=dentalos-admin ) >/dev/null 2>&1; assert '[ $? -eq 2 ]'; }
 t_app_def_dentalos_defaults() { load_libs; dss_load_server_config ""; dss_load_app_def "" APP_ID=cab APP_KIND=dentalos-local
-  assert '[ "$APP_APP_USER" = cab ] && [ "$APP_MEMORY_MAX" = 6G ] && [ "$APP_EXPOSE" = "54/tcp:lan,64/tcp:lan" ] && [ "$APP_BACKEND_PORT" = 53 ]'; }
+  assert '[ "$APP_APP_USER" = dentalos_local ] && [ "$APP_MEMORY_MAX" = 6G ] && [ "$APP_EXPOSE" = "54/tcp:lan,64/tcp:lan" ] && [ "$APP_BACKEND_PORT" = 53 ]'
+  assert '[ "$APP_TAILSCALE_SERVICE" = svc:dentalos ]' "(STD-07)"
+  dss_load_app_def "" APP_ID=cab2 APP_KIND=generic; assert '[ "$APP_APP_USER" = cab2 ] && [ -z "$APP_TAILSCALE_SERVICE" ]' "(autres profils inchangés)"; }
+t_app_def_explicit_empty_means_none() { load_libs; dss_load_server_config ""; dss_load_app_def "" APP_ID=lab-a APP_KIND=dentalos-local EXPOSE= TAILSCALE_SERVICE=
+  assert '[ -z "$APP_EXPOSE" ] && [ -z "$APP_TAILSCALE_SERVICE" ]' "(EXPOSE= et TAILSCALE_SERVICE= vides = aucun)"
+  CFG_TAILSCALE=skip; dss_load_app_def "" APP_ID=cab APP_KIND=dentalos-local; assert '[ -z "$APP_TAILSCALE_SERVICE" ]' "(Tailscale non géré : pas de service par défaut)"; }
+t_app_def_dentalos_bind_tailscale_first_refused() { load_libs; dss_load_server_config ""
+  ( dss_load_app_def "" APP_ID=cab APP_KIND=dentalos-local BIND_ADDRESSES=100.101.1.2,192.168.50.10 ) >/dev/null 2>&1; assert '[ $? -eq 2 ]'
+  ( dss_load_app_def "" APP_ID=cab APP_KIND=dentalos-local BIND_ADDRESSES=192.168.50.10,100.101.1.2 ) >/dev/null 2>&1; assert '[ $? -eq 0 ]'; }
+t_app_def_backup_exempt_values() { load_libs; dss_load_server_config ""
+  ( dss_load_app_def "" APP_ID=x1 BACKUP_EXEMPT=lab ) >/dev/null 2>&1; assert '[ $? -eq 2 ]' "(réservé à DentalOS Local)"
+  ( dss_load_app_def "" APP_ID=cab APP_KIND=dentalos-local BACKUP_EXEMPT=yes ) >/dev/null 2>&1; assert '[ $? -eq 2 ]'
+  ( dss_load_app_def "" APP_ID=cab APP_KIND=dentalos-local BACKUP_EXEMPT=lab ) >/dev/null 2>&1; assert '[ $? -eq 0 ]'; }
+t_config_firewall_activation() { load_libs; dss_load_server_config ""; assert '[ "$CFG_FIREWALL_ACTIVATION" = after-acceptance ]' "(STD-08 : défaut)"
+  conf_example; echo 'FIREWALL_ACTIVATION=now' >> "$T/server.conf"; ( dss_load_server_config "$T/server.conf" ) >/dev/null 2>&1; assert '[ $? -eq 2 ]'; }
 
 # ---- allocations ------------------------------------------------------------------------------------------------
 t_subuid_next_after_all_ranges() { load_libs
@@ -152,7 +180,7 @@ EOF
   chmod +x "$STUBS/useradd" "$STUBS/usermod"
   app_engine_setup() { :; }; app_compose_selftest() { :; }; app_systemd_setup() { :; }; app_firewall_apply() { :; }
   ( app_prepare "$ROOT/examples/apps.d/temoin.conf" ) > "$T/p1.log" 2>&1 || { cat "$T/p1.log"; return 1; }
-  ( app_prepare "" APP_ID=cabinet-b APP_KIND=dentalos-local APP_USER=cabinet_b ) > "$T/p2.log" 2>&1 || { cat "$T/p2.log"; return 1; }
+  ( app_prepare "" APP_ID=cabinet-b APP_KIND=dentalos-local APP_USER=cabinet_b BACKUP_EXEMPT=lab SSH_PUBKEY_FILE="$(fake_pubkey)" ) > "$T/p2.log" 2>&1 || { cat "$T/p2.log"; return 1; }
   dss_reg_load temoin; local p1=$R_PORT_BASE s1=$R_SUBNET_PREFIX u1=$R_SUBUID_START d1=$R_DOCKER_POOL
   dss_reg_load cabinet-b; local p2=$R_PORT_BASE s2=$R_SUBNET_PREFIX u2=$R_SUBUID_START d2=$R_DOCKER_POOL
   assert '[ "$p1" != "$p2" ] && [ "$s1" != "$s2" ] && [ "$u1" != "$u2" ] && [ "$d1" != "$d2" ]' "($p1/$p2 $s1/$s2 $u1/$u2 $d1/$d2)"
@@ -165,6 +193,58 @@ t_app_busy_lock_refused() { load_libs; dss_load_server_config ""
   mkdir -p "$R/etc/dentalos-server/registry" "$R/home/cab/dentalos/.install/update/.lock"; add_user cab 1001
   printf 'APP_ID=cab\nAPP_KIND=dentalos-local\nAPP_USER=cab\nUID=1001\nHOME=/home/cab\nPORT_BASE=61000\nPORT_END=61099\n' > "$R/etc/dentalos-server/registry/cab.env"
   ( app_prepare "" APP_ID=cab APP_KIND=dentalos-local APP_USER=cab ) >/dev/null 2>&1; assert '[ $? -ne 0 ]' "(mise à jour DentalOS en cours)"; }
+# Backup folder named after the Linux account (DentalOS Local STD-09), rc.4 registry migrated, handoff.env rewritten.
+backup_fixture() { load_libs; conf_example; dss_load_server_config "$T/server.conf"; CFG_EXTERNAL_DISK_UUID=1111-2222
+  mkdir -p "$R/etc/dentalos-server/registry" "$R/mnt/dentalos-backup"; add_user dentalos_local 1001
+  printf '%s\nAPP_ID=cabinet\nAPP_KIND=dentalos-local\nAPP_USER=dentalos_local\nUID=1001\nHOME=/home/dentalos_local\nPORT_BASE=61000\nPORT_END=61099\nBACKUP_DIR=/mnt/dentalos-backup/cabinet\nSTATUS=prepared\n' "$DSS_MARK" > "$R/etc/dentalos-server/registry/cabinet.env"
+  dss_backup_mounted() { return 0; }; }
+t_backup_dir_named_after_account() { backup_fixture
+  ( step_11_apply ) > "$T/s11.log" 2>&1 || { cat "$T/s11.log"; return 1; }
+  dss_reg_load cabinet
+  assert '[ "$R_BACKUP_DIR" = /mnt/dentalos-backup/dentalos_local ] && [ -d "$R/mnt/dentalos-backup/dentalos_local" ]' "($R_BACKUP_DIR)"
+  assert 'grep -qx "DSS_BACKUP_DIR=/mnt/dentalos-backup/dentalos_local" "$R/home/dentalos_local/.config/dentalos-server/handoff.env"'
+  assert 'grep -q "chown dentalos_local:dentalos_local $R/mnt/dentalos-backup/dentalos_local" "$DSS_TEST_LOG"'
+  assert '[ ! -d "$R/mnt/dentalos-backup/cabinet" ]' "(aucun dossier au nom de l'identifiant)"; }
+t_backup_dir_legacy_kept_and_reported() { backup_fixture; mkdir -p "$R/mnt/dentalos-backup/cabinet"; echo x > "$R/mnt/dentalos-backup/cabinet/b1.tar.enc"
+  ( step_11_apply ) > "$T/s11.log" 2>&1 || { cat "$T/s11.log"; return 1; }
+  assert '[ -f "$R/mnt/dentalos-backup/cabinet/b1.tar.enc" ] && grep -q "ancien dossier /mnt/dentalos-backup/cabinet" "$T/s11.log"' "(jamais déplacé ni supprimé)"; }
+t_backup_dir_of_another_owner_not_taken() { backup_fixture; mkdir -p "$R/mnt/dentalos-backup/dentalos_local"; echo x > "$R/mnt/dentalos-backup/dentalos_local/f"
+  [ "$(stat -c %U "$R/mnt/dentalos-backup/dentalos_local")" != dentalos_local ] || return 0
+  ( step_11_apply ) > "$T/s11.log" 2>&1 || { cat "$T/s11.log"; return 1; }; dss_reg_load cabinet
+  assert '[ "$R_BACKUP_DIR" = /mnt/dentalos-backup/dentalos_local ] && grep -q "non repris" "$T/s11.log" && ! grep -q "^chown.*dentalos-backup/dentalos_local" "$DSS_TEST_LOG"' "(DentalOS Local : chemin conservé, jamais vide ; $R_BACKUP_DIR)"
+  assert 'grep -qx "DSS_BACKUP_DIR=/mnt/dentalos-backup/dentalos_local" "$R/home/dentalos_local/.config/dentalos-server/handoff.env"'
+  printf '/dev/sdb1
+' > "$T/out/blkid"; DSS_CHK_QUIET=1; DSS_CHK=(); step_11_check >/dev/null 2>&1; assert 'printf "%s
+" "${DSS_CHK[@]}" | grep -q "cabinet:backup-dir|block|FAIL"' "(dossier étranger : bloquant)"; }
+t_backup_dir_dry_run_changes_nothing() { backup_fixture; DSS_DRY_RUN=1
+  ( step_11_apply ) > "$T/s11.log" 2>&1 || { cat "$T/s11.log"; return 1; }; dss_reg_load cabinet
+  assert '[ "$R_BACKUP_DIR" = /mnt/dentalos-backup/cabinet ] && [ ! -e "$R/home/dentalos_local/.config/dentalos-server/handoff.env" ]'
+  assert 'grep -q "\[simulation\] cabinet : registre et handoff.env → DSS_BACKUP_DIR=/mnt/dentalos-backup/dentalos_local" "$T/s11.log"'; }
+t_backup_dir_foreign_empty_not_taken() { backup_fixture; mkdir -p "$R/mnt/dentalos-backup/dentalos_local"
+  case "$(stat -c %U "$R/mnt/dentalos-backup/dentalos_local")" in root | dentalos_local) return 0 ;; esac
+  ( step_11_apply ) > "$T/s11.log" 2>&1 || { cat "$T/s11.log"; return 1; }
+  assert 'grep -q "non repris" "$T/s11.log" && ! grep -q "^chown.*dentalos-backup/dentalos_local" "$DSS_TEST_LOG"'; }
+t_backup_dir_disk_not_mounted_writes_nothing_on_disk() { backup_fixture; dss_backup_mounted() { return 1; }
+  ( step_11_apply ) > "$T/s11.log" 2>&1 || { cat "$T/s11.log"; return 1; }
+  assert '[ ! -e "$R/mnt/dentalos-backup/dentalos_local" ] && grep -q "non monté" "$T/s11.log"' "(rien sous le point de montage)"
+  assert 'grep -qx "DSS_BACKUP_DIR=/mnt/dentalos-backup/dentalos_local" "$R/home/dentalos_local/.config/dentalos-server/handoff.env"'; }
+t_backup_stale_handoff_rewritten_and_checked() { backup_fixture; sed -i 's#^BACKUP_DIR=.*#BACKUP_DIR=/mnt/dentalos-backup/dentalos_local#' "$R/etc/dentalos-server/registry/cabinet.env"
+  mkdir -p "$R/home/dentalos_local/.config/dentalos-server"; printf '%s\nDSS_BACKUP_DIR=/mnt/dentalos-backup/cabinet\n' "$DSS_MARK" > "$R/home/dentalos_local/.config/dentalos-server/handoff.env"
+  DSS_CHK_QUIET=1; DSS_CHK=(); step_11_check >/dev/null 2>&1
+  assert 'printf "%s\n" "${DSS_CHK[@]}" | grep -q "cabinet:backup-handoff"' "(handoff.env périmé signalé)"
+  ( step_11_apply ) > "$T/s11.log" 2>&1 || { cat "$T/s11.log"; return 1; }
+  assert 'grep -qx "DSS_BACKUP_DIR=/mnt/dentalos-backup/dentalos_local" "$R/home/dentalos_local/.config/dentalos-server/handoff.env"' "(réécrit)"; }
+t_backup_other_apps_keep_identifier_folder() { backup_fixture; add_user sanad_app 1002
+  printf '%s\nAPP_ID=sanad\nAPP_KIND=sanad\nAPP_USER=sanad_app\nUID=1002\nHOME=/home/sanad_app\nPORT_BASE=61100\nPORT_END=61199\nBACKUP_DIR=/mnt/dentalos-backup/sanad\nSTATUS=prepared\n' "$DSS_MARK" > "$R/etc/dentalos-server/registry/sanad.env"
+  ( step_11_apply ) > "$T/s11.log" 2>&1 || { cat "$T/s11.log"; return 1; }; dss_reg_load sanad
+  assert '[ "$R_BACKUP_DIR" = /mnt/dentalos-backup/sanad ] && [ -d "$R/mnt/dentalos-backup/sanad" ] && [ ! -e "$R/mnt/dentalos-backup/sanad_app" ]' "($R_BACKUP_DIR)"
+  assert '! grep -q "ancien dossier /mnt/dentalos-backup/sanad" "$T/s11.log"'; }
+t_backup_busy_environment_deferred() { backup_fixture; mkdir -p "$R/home/dentalos_local/dentalos/.install/update/.lock"
+  ( step_11_apply ) > "$T/s11.log" 2>&1 || { cat "$T/s11.log"; return 1; }; dss_reg_load cabinet
+  assert '[ "$R_BACKUP_DIR" = /mnt/dentalos-backup/cabinet ] && grep -q "opération DentalOS en cours" "$T/s11.log"'; }
+t_backup_check_flags_stale_handoff_and_nonstandard_mount() { backup_fixture; CFG_BACKUP_MOUNT=/srv/bkp; DSS_CHK_QUIET=1; DSS_CHK=()
+  step_11_check >/dev/null 2>&1
+  assert 'printf "%s\n" "${DSS_CHK[@]}" | grep -q "cabinet:backup-handoff"' && assert 'printf "%s\n" "${DSS_CHK[@]}" | grep -q "cabinet:backup-std"'; }
 t_uninstall_plan_keeps_backups_and_executes_nothing() { load_libs; dss_load_server_config ""
   mkdir -p "$R/etc/dentalos-server/registry"
   printf 'APP_ID=cab\nAPP_USER=cab\nUID=1001\nPORT_BASE=61000\nPORT_END=61099\nSUBUID_START=131072\nSUBUID_COUNT=65536\nSUBGID_START=131072\nSUBGID_COUNT=65536\nBACKUP_DIR=/mnt/dentalos-backup/cab\n' > "$R/etc/dentalos-server/registry/cab.env"
@@ -207,7 +287,7 @@ t_cli_check_json_valid() {
 t_qa_docker_io_never_removed() { load_libs; dss_load_server_config ""
   printf 'install ok installed' > "$T/out/dpkg-query"   # every package « installed », docker.io included
   ( step_04_apply ) >/dev/null 2>&1; assert '[ $? -ne 0 ]' && assert '! grep -q "^apt-get .*install" "$DSS_TEST_LOG"'; }
-t_qa_firewall_not_enabled_without_ssh_path() { load_libs; dss_load_server_config ""; CFG_LAN_SUBNETS=""
+t_qa_firewall_not_enabled_without_ssh_path() { load_libs; dss_load_server_config ""; CFG_LAN_SUBNETS=""; CFG_FIREWALL_ACTIVATION=during-setup
   printf 'Status: inactive\n' > "$T/out/ufw"; printf 'port 22\n' > "$T/out/sshd"; DSS_ASSUME_YES=1
   echo 1 > "$T/out/rc.systemctl"   # dedicated server (no system Docker running): the SSH-path guard must refuse
   ( step_09_apply ) >/dev/null 2>&1; assert '[ $? -ne 0 ]' && assert '! grep -q "^ufw --force enable" "$DSS_TEST_LOG"'; }
@@ -301,5 +381,123 @@ t_configure_wizard_refuses_private_key_and_keeps_passwords() { load_menu; add_us
   assert '[ ! -f "$R/etc/dentalos-server/server.conf" ]' && assert 'grep -qi "privée" "$T/o"'
   printf '%s\n' tech "" UTC 10.0.0.0/24 10.0.0.5 o n "" 30 o | SUDO_USER=tech dss_configure > "$T/o2" 2>&1
   assert 'grep -q "^SSH_DISABLE_PASSWORD=0$" "$R/etc/dentalos-server/server.conf"' "(sans clé : mots de passe SSH conservés)"; }
+
+
+# ---- consolidated candidate (cross-audit arbitrations A3, A5, A7, A8, A14; DSS-D01; X-02 … X-16) -----------------
+t_dentalos_requires_backup_disk() { load_libs; dss_load_server_config ""; prepare_stubs
+  ( app_prepare "" APP_ID=cab APP_KIND=dentalos-local SSH_PUBKEY_FILE="$(fake_pubkey)" ) > "$T/p.log" 2>&1; assert '[ $? -ne 0 ] && grep -q "disque de sauvegarde externe obligatoire" "$T/p.log"'
+  assert '[ ! -e "$R/etc/dentalos-server/registry/cab.env" ] && ! grep -q "^useradd" "$DSS_TEST_LOG"' "(refus avant toute réservation)"; }
+t_dentalos_lab_exemption_journaled() { load_libs; dss_load_server_config ""; prepare_stubs
+  ( app_prepare "" APP_ID=lab-a APP_KIND=dentalos-local APP_USER=lab_a BACKUP_EXEMPT=lab TAILSCALE_SERVICE= SSH_PUBKEY_FILE="$(fake_pubkey)" ) > "$T/p.log" 2>&1 || { cat "$T/p.log"; return 1; }
+  assert 'grep -q "exemption LABORATOIRE" "$T/p.log" && grep -q "init-profile --from-handoff --environment PROD --lab 1" "$T/p.log"'
+  assert '[ "$(dss_state_get backup_exempt_lab-a)" = lab ]'
+  DSS_CHK_QUIET=1; DSS_CHK=(); step_11_check >/dev/null 2>&1
+  assert 'printf "%s\n" "${DSS_CHK[@]}" | grep -q "lab-a:backup-exempt|reco|WARN"' && assert '! printf "%s\n" "${DSS_CHK[@]}" | grep -q "backup-disk|block|FAIL"'; }
+t_dentalos_requires_ssh_key() { load_libs; dss_load_server_config ""; CFG_EXTERNAL_DISK_UUID=1111-2222; prepare_stubs
+  ( app_prepare "" APP_ID=cab APP_KIND=dentalos-local ) > "$T/p.log" 2>&1; assert '[ $? -ne 0 ] && grep -q "SSH_PUBKEY_FILE obligatoire" "$T/p.log"'; }
+t_dentalos_nonstandard_backup_mount_refused() { load_libs; dss_load_server_config ""; CFG_EXTERNAL_DISK_UUID=1111-2222; CFG_BACKUP_MOUNT=/srv/bkp; prepare_stubs
+  ( app_prepare "" APP_ID=cab APP_KIND=dentalos-local SSH_PUBKEY_FILE="$(fake_pubkey)" ) > "$T/p.log" 2>&1; assert '[ $? -ne 0 ] && grep -q "BACKUP_MOUNT=/srv/bkp refusé" "$T/p.log"'; }
+t_dentalos_port_base_57400_first() { load_libs; dss_load_server_config ""; prepare_stubs
+  ( app_prepare "" APP_ID=lab-a APP_KIND=dentalos-local APP_USER=lab_a BACKUP_EXEMPT=lab SSH_PUBKEY_FILE="$(fake_pubkey)" ) > "$T/p.log" 2>&1 || { cat "$T/p.log"; return 1; }
+  dss_reg_load lab-a; assert '[ "$R_PORT_BASE" = 57400 ] && [ "$R_PORT_END" = 57499 ]' "($R_PORT_BASE)"
+  ( app_prepare "" APP_ID=lab-b APP_KIND=dentalos-local APP_USER=lab_b BACKUP_EXEMPT=lab TAILSCALE_SERVICE= SSH_PUBKEY_FILE="$(fake_pubkey)" ) > "$T/p2.log" 2>&1 || { cat "$T/p2.log"; return 1; }
+  dss_reg_load lab-b; assert '[ "$R_PORT_BASE" = 61000 ] && grep -q "alternative automatique" "$T/p2.log"' "($R_PORT_BASE)"
+  ( app_prepare "" APP_ID=sanad APP_KIND=sanad ) >/dev/null 2>&1; dss_reg_load sanad; assert '[ "$R_PORT_BASE" = 61100 ]' "(autres profils : pool)"; }
+t_dentalos_second_instance_tailscale_service_conflict() { load_libs; dss_load_server_config ""; prepare_stubs
+  ( app_prepare "" APP_ID=lab-a APP_KIND=dentalos-local APP_USER=lab_a BACKUP_EXEMPT=lab SSH_PUBKEY_FILE="$(fake_pubkey)" ) >/dev/null 2>&1
+  ( app_prepare "" APP_ID=lab-b APP_KIND=dentalos-local APP_USER=lab_b BACKUP_EXEMPT=lab SSH_PUBKEY_FILE="$(fake_pubkey)" ) > "$T/p.log" 2>&1
+  assert '[ $? -ne 0 ] && grep -q "svc:dentalos déjà attribué à lab-a" "$T/p.log"'; }
+t_dentalos_existing_keeps_registry_account() { load_libs; dss_load_server_config ""; CFG_EXTERNAL_DISK_UUID=1111-2222; prepare_stubs
+  mkdir -p "$R/etc/dentalos-server/registry" "$R/home/cab_old/.ssh"; add_user cab_old 1001; echo "ssh-ed25519 AAAA x" > "$R/home/cab_old/.ssh/authorized_keys"
+  printf '%s\nAPP_ID=cab\nAPP_KIND=dentalos-local\nAPP_USER=cab_old\nUID=1001\nHOME=/home/cab_old\nPORT_BASE=61000\nPORT_END=61099\nSUBNET_PREFIX=10.249.64\nDOCKER_POOL=10.200.0.0/16\nSTATUS=prepared\n' "$DSS_MARK" > "$R/etc/dentalos-server/registry/cab.env"
+  dss_backup_mounted() { return 1; }
+  ( app_prepare "" APP_ID=cab APP_KIND=dentalos-local ) > "$T/p.log" 2>&1 || { cat "$T/p.log"; return 1; }
+  dss_reg_load cab; assert '[ "$R_APP_USER" = cab_old ] && [ -z "$R_TAILSCALE_SERVICE" ] && [ "$R_PORT_BASE" = 61000 ]' "(valeurs par défaut sans effet sur un environnement enregistré)"; }
+t_handoff_omits_docker_pool_keep() { load_libs; dss_load_server_config ""; prepare_stubs
+  ( app_prepare "" APP_ID=lab-a APP_KIND=dentalos-local APP_USER=lab_a BACKUP_EXEMPT=lab DOCKER_POOL=keep SSH_PUBKEY_FILE="$(fake_pubkey)" ) > "$T/p.log" 2>&1 || { cat "$T/p.log"; return 1; }
+  local h="$R/home/lab_a/.config/dentalos-server/handoff.env"
+  assert '! grep -q "^DSS_DOCKER_POOL" "$h" && grep -qx "DSS_HANDOFF_VERSION=1" "$h" && [ "$(grep -c "^DSS_" "$h")" = 13 ]' "(13 clés, sans DSS_DOCKER_POOL)"; }
+t_next_steps_kit_without_clone() { load_libs; dss_load_server_config ""; prepare_stubs
+  ( app_prepare "" APP_ID=lab-a APP_KIND=dentalos-local APP_USER=lab_a BACKUP_EXEMPT=lab SSH_PUBKEY_FILE="$(fake_pubkey)" ) > "$T/p.log" 2>&1 || { cat "$T/p.log"; return 1; }
+  assert '! grep -q "git clone\|--dentalos-ref" "$T/p.log" && grep -q "install --mode new --release" "$T/p.log" && grep -q "session SSH DIRECTE" "$T/p.log"' "(STD-14, A14)"; }
+t_app_busy_backup_lock_and_custom_state_dir() { load_libs
+  R_HOME=/home/cab; mkdir -p "$R/home/cab/dentalos/.install/.backup.lock"; assert 'dss_app_busy >/dev/null' "(sauvegarde quotidienne en cours)"
+  rm -rf "$R/home/cab/dentalos"; mkdir -p "$R/home/cab/.config/dentalos" "$R/srv/dos/state/update/.lock"; printf 'DLI_DIR_STATE=/srv/dos/state\n' > "$R/home/cab/.config/dentalos/instance.env"
+  assert '[ "$(dss_app_busy)" = /srv/dos/state/update/.lock ]'; }
+t_firewall_prepared_not_enabled_by_default() { load_libs; conf_example; dss_load_server_config "$T/server.conf"
+  printf 'Status: inactive\n' > "$T/out/ufw"; printf 'port 22\n' > "$T/out/sshd"; DSS_ASSUME_YES=1; echo 1 > "$T/out/rc.systemctl"
+  ( step_09_apply ) > "$T/s9.log" 2>&1 || { cat "$T/s9.log"; return 1; }
+  assert '! grep -q "^ufw --force enable" "$DSS_TEST_LOG" && grep -q "^ufw limit in from 192.168.50.0/24" "$DSS_TEST_LOG"' "(règles préparées, UFW inactif)"
+  assert '[ "$(dss_state_get firewall_confirm)" = prepared ]'
+  DSS_CHK_QUIET=1; DSS_CHK=(); step_09_check >/dev/null 2>&1; assert 'printf "%s\n" "${DSS_CHK[@]}" | grep -q "ufw-active|reco|WARN"' "(non bloquant avant la recette)"; }
+t_firewall_enable_keeps_ssh_guard() { load_libs; dss_load_server_config ""; CFG_LAN_SUBNETS=""
+  printf 'Status: inactive\n' > "$T/out/ufw"; printf 'port 22\n' > "$T/out/sshd"; DSS_ASSUME_YES=1; echo 1 > "$T/out/rc.systemctl"
+  ( dss_fw_enable_cmd ) >/dev/null 2>&1; assert '[ $? -ne 0 ] && ! grep -q "^ufw --force enable" "$DSS_TEST_LOG"' "(chemin SSH non prouvé : refus)"; }
+t_fstab_mount_point_mismatch_detected() { backup_fixture
+  printf 'UUID=1111-2222 /mnt/autre ext4 defaults,nofail 0 2\n' > "$R/etc/fstab"
+  ( step_11_apply ) > "$T/s11.log" 2>&1; assert '[ $? -ne 0 ] && grep -q "monte le disque de sauvegarde (UUID=1111-2222) sur /mnt/autre" "$T/s11.log"' "(DSS-D01)"
+  DSS_CHK_QUIET=1; DSS_CHK=(); step_11_check >/dev/null 2>&1; assert 'printf "%s\n" "${DSS_CHK[@]}" | grep -q "backup-fstab|reco|FAIL"'
+  printf 'UUID=1111-2222 /mnt/dentalos-backup ext4 defaults,nofail 0 2\n' > "$R/etc/fstab"; DSS_CHK=(); step_11_check >/dev/null 2>&1
+  assert 'printf "%s\n" "${DSS_CHK[@]}" | grep -q "backup-fstab|reco|OK"'; }
+t_backup_check_no_disk_blocks_dentalos() { load_libs; dss_load_server_config ""; mkdir -p "$R/etc/dentalos-server/registry"
+  printf '%s\nAPP_ID=cab\nAPP_KIND=dentalos-local\nAPP_USER=dentalos_local\nUID=1001\nHOME=/home/dentalos_local\n' "$DSS_MARK" > "$R/etc/dentalos-server/registry/cab.env"
+  DSS_CHK_QUIET=1; DSS_CHK=(); step_11_check >/dev/null 2>&1; assert 'printf "%s\n" "${DSS_CHK[@]}" | grep -q "backup-disk|block|FAIL"' "(A8)"; }
+t_backup_prepare_foreign_folder_stops_dentalos() { backup_fixture; mkdir -p "$R/mnt/dentalos-backup/dentalos_local"; echo x > "$R/mnt/dentalos-backup/dentalos_local/f"
+  [ "$(stat -c %U "$R/mnt/dentalos-backup/dentalos_local")" != dentalos_local ] || return 0
+  dss_reg_load cabinet; ( DSS_IN_PREPARE=1 app_storage_setup ) > "$T/p.log" 2>&1; assert '[ $? -ne 0 ] && grep -q "storage adopt cabinet" "$T/p.log"' "(jamais de DSS_BACKUP_DIR vide pour DentalOS Local)"; }
+t_storage_adopt_refusals() { backup_fixture; mkdir -p "$R/mnt/dentalos-backup/dentalos_local"
+  local o; o=$(stat -c %u "$R/mnt/dentalos-backup/dentalos_local")
+  ( dss_storage_adopt cabinet ) > "$T/a.log" 2>&1; local rc=$?
+  if [ "$o" = 0 ]; then assert '[ $rc -ne 0 ] && grep -q "appartient à root" "$T/a.log"'
+  elif getent passwd "$o" >/dev/null || grep -q ":$o:" "$R/etc/passwd"; then assert '[ $rc -ne 0 ]' "(compte existant : jamais repris)"
+  else assert '[ $rc -ne 0 ] && grep -q "mode interactif obligatoire" "$T/a.log"'; fi
+  assert '! grep -q "^chown -R" "$DSS_TEST_LOG"' "(rien modifié)"; }
+t_proxy_optional_direct_by_default() { load_libs; dss_load_server_config ""
+  assert '[ -z "$CFG_HTTPS_PROXY" ] && [ -z "${https_proxy:-}" ]' "(connexion directe par défaut, P5-D8)"
+  conf_example; echo 'HTTPS_PROXY=http://user:secret@proxy.cabinet:3128' >> "$T/server.conf"
+  ( dss_load_server_config "$T/server.conf" ) >/dev/null 2>&1; assert '[ $? -eq 2 ]' "(jamais d'identifiants dans la configuration)"
+  conf_example; printf 'HTTPS_PROXY=http://proxy.cabinet:3128\nNO_PROXY=.cabinet.local\n' >> "$T/server.conf"; dss_load_server_config "$T/server.conf"
+  assert '[ "$https_proxy" = http://proxy.cabinet:3128 ] && [ "$no_proxy" = "localhost,127.0.0.1,::1,192.168.50.0/24,.cabinet.local" ]' "($no_proxy)"; }
+t_proxy_files_written_then_removed() { load_libs; dss_load_server_config ""; CFG_HTTPS_PROXY=http://proxy.cabinet:3128
+  local rc=0; printf '%s\nAcquire::http::Proxy "x";\n' "$DSS_MARK" | dss_proxy_file /etc/apt/apt.conf.d/51dentalos-proxy 644 - >/dev/null || rc=$?
+  assert '[ "$rc" = 10 ] && grep -q Acquire "$R/etc/apt/apt.conf.d/51dentalos-proxy"'
+  CFG_HTTPS_PROXY=""; rc=0; printf 'x\n' | dss_proxy_file /etc/apt/apt.conf.d/51dentalos-proxy 644 - >/dev/null || rc=$?
+  assert '[ ! -e "$R/etc/apt/apt.conf.d/51dentalos-proxy" ]' "(retiré quand HTTPS_PROXY est vide)"; }
+
+t_ephemeral_ports_reported_never_changed() { load_libs; dss_load_server_config ""; mkdir -p "$R/proc/sys/net/ipv4"
+  printf '32768	60999
+' > "$R/proc/sys/net/ipv4/ip_local_port_range"; printf '8080
+' > "$R/proc/sys/net/ipv4/ip_local_reserved_ports"
+  assert '[ "$(dss_eph_unreserved 57400 57499)" = 57400-57499 ] && [ -z "$(dss_eph_unreserved 61000 61099)" ]' "(57400 éphémère, 61000 hors plage)"
+  assert 'dss_eph_command 57400-57499 | grep -q "ip_local_reserved_ports = 8080,57400-57499"' "(réservations existantes conservées)"
+  printf '8080,57400-57499
+' > "$R/proc/sys/net/ipv4/ip_local_reserved_ports"; assert '[ -z "$(dss_eph_unreserved 57400 57499)" ]' "(bloc réservé)"
+  printf '8080,57450
+' > "$R/proc/sys/net/ipv4/ip_local_reserved_ports"; assert '[ "$(dss_eph_unreserved 57400 57499)" = 57400-57499 ]' "(réservation partielle : bloc signalé)"
+  mkdir -p "$R/etc/dentalos-server/registry"; printf 'APP_ID=cab
+APP_USER=cab
+PORT_BASE=57400
+PORT_END=57499
+' > "$R/etc/dentalos-server/registry/cab.env"
+  DSS_CHK_QUIET=1; DSS_CHK=(); dss_conflicts; assert 'printf "%s
+" "${DSS_CHK[@]}" | grep -q "ephemeral-ports|reco|WARN"'
+  assert 'printf "%s
+" "${DSS_CHK[@]}" | grep "ephemeral-ports" | grep -q "> /etc/sysctl.d/60-dentalos-reserved-ports.conf" && ! printf "%s
+" "${DSS_CHK[@]}" | grep "ephemeral-ports" | grep -q " / sudo"' "(commande intacte dans le rapport)"
+  assert '! grep -q "^sysctl" "$DSS_TEST_LOG" && [ ! -e "$R/etc/sysctl.d/60-dentalos-reserved-ports.conf" ]' "(jamais appliqué par Server Setup)"; }
+
+t_firewall_enable_shared_needs_human() { load_libs; conf_example; dss_load_server_config "$T/server.conf"
+  printf 'Status: inactive
+' > "$T/out/ufw"; printf 'port 22
+' > "$T/out/sshd"; echo 1 > "$T/out/rc.systemctl"; dss_server_shared() { return 0; }
+  ( dss_fw_enable_cmd ) >/dev/null 2>&1; assert '[ $? -eq 4 ] && ! grep -q "^ufw --force enable" "$DSS_TEST_LOG"' "(serveur partagé : action humaine requise, code 4)"; }
+t_storage_adopt_refuses_foreign_nested_entries() { backup_fixture; mkdir -p "$R/mnt/dentalos-backup/dentalos_local/sub"; echo x > "$R/mnt/dentalos-backup/dentalos_local/sub/f"
+  find() { if [ "$2" = -xdev ]; then echo "root 1 sub/f"; else command find "$@"; fi; }
+  stat() { case "$*" in "-c %u "*) echo 4242 ;; "-c %U "*) echo UNKNOWN ;; *) command stat "$@" ;; esac; }
+  ( dss_storage_adopt cabinet ) > "$T/a.log" 2>&1; assert '[ $? -ne 0 ] && grep -q "autre propriétaire ou des liens physiques" "$T/a.log" && ! grep -q "^chown" "$DSS_TEST_LOG"'; }
+t_keep_pool_dentalos_gets_containerd_store() { load_libs; dss_load_server_config ""; add_user dos 1001
+  R_APP_USER=dos R_UID=1001 R_HOME=/home/dos R_DOCKER_POOL=keep R_APP_KIND=dentalos-local R_APP_ID=cab DSS_DRY_RUN=1
+  dss_engine_prereqs() { :; }; app_engine_setup > "$T/e.log" 2>&1
+  assert 'grep -q "containerd-snapshotter" "$T/e.log" && ! grep -q "default-address-pools" "$T/e.log"' "(keep : magasin containerd seul)"; }
 
 for t in $(declare -F | awk '{ print $3 }' | grep '^t_'); do run_test "${t#t_}" "$t"; done

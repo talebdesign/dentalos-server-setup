@@ -169,7 +169,8 @@ dss_network_check() {
     code=$(curl -s -o /dev/null -I --connect-timeout 5 --max-time 8 -w '%{http_code}' "$url" 2>/dev/null || true)
     case "$code" in 2?? | 3?? | 401 | 403 | 405) ;; *) reach+=" ${url#*://}" ;; esac
   done
-  if [ -z "$reach" ]; then chk 01 net-internet reco OK "accès sortant HTTPS aux sources officielles"
+  [ -z "$CFG_HTTPS_PROXY" ] || chk 01 net-proxy info INFO "proxy sortant : $CFG_HTTPS_PROXY (sauf $(dss_proxy_no))"
+  if [ -z "$reach" ]; then chk 01 net-internet reco OK "accès sortant HTTPS aux sources officielles$([ -n "$CFG_HTTPS_PROXY" ] && echo ' (par le proxy)')"
   else chk 01 net-internet reco FAIL "injoignables :$reach (pare-feu du site, proxy ?) — étapes 02/03/04/12 impossibles"; fi
 }
 
@@ -185,7 +186,7 @@ dss_existing_inventory() {
   elif dss_pkg_installed docker.io; then chk 01 existing-docker info INFO "paquet docker.io (Ubuntu) installé : l'étape 04 refusera d'installer Docker officiel"
   else chk 01 existing-docker info INFO "aucun Docker système actif"; fi
   x=$(dss_unmanaged_envs | awk '{ printf "%s ", $1 }'); [ -z "$x" ] || chk 01 existing-environments info INFO "environnements non gérés détectés (jamais modifiés) : $x"
-  x=$(ufw status 2>/dev/null | head -n 1); chk 01 existing-firewall info INFO "UFW : ${x#Status: }$(systemctl is-active --quiet firewalld 2>/dev/null && echo ' ; firewalld actif')"
+  x=$(LC_ALL=C ufw status 2>/dev/null | head -n 1); chk 01 existing-firewall info INFO "UFW : ${x#Status: }$(systemctl is-active --quiet firewalld 2>/dev/null && echo ' ; firewalld actif')"
   if have tailscale; then chk 01 existing-tailscale info INFO "Tailscale : $(tailscale status --json 2>/dev/null | grep -o '"BackendState": *"[A-Za-z]*"' | cut -d'"' -f4 || echo installé) (configuration existante jamais réinitialisée)"
   else chk 01 existing-tailscale info INFO "Tailscale non installé"; fi
   if have vgs && [ -n "$(vgs --noheadings 2>/dev/null)" ]; then chk 01 existing-lvm info INFO "LVM : $(vgs --noheadings -o vg_name,vg_size,vg_free --units g 2>/dev/null | xargs)"

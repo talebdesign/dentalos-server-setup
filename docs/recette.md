@@ -1,8 +1,9 @@
 # Recette — DentalOS Server Setup
 
-Statut de la version 1.0.0-rc.4 : **release candidate qualifiée en laboratoire virtuel uniquement**. Elle n'est
-**pas qualifiée pour une installation commerciale** : la qualification sur un serveur physique vierge reste à faire
-(voir la dernière section).
+Statut de la version 1.0.0-rc.6 : **candidate consolidée** (rc.5 non publiée + alignement DentalOS Local), vérifiée
+par tests unitaires ; la 1.0.0-rc.4 publiée a été qualifiée en laboratoire virtuel uniquement. La qualification
+commune en laboratoire (P5) et la qualification sur un serveur physique vierge restent à faire (voir la dernière
+section) : elle n'est **pas qualifiée pour une installation commerciale**, qui exige la version STABLE consolidée.
 
 ## Moyens
 

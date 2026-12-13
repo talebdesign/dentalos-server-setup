@@ -106,6 +106,28 @@ dss_port_block_free() { # <base> -> 0 when nothing reserved or listening in [bas
   return 0
 }
 
+# Ephemeral ports (SS-17). The kernel picks the local port of outgoing connections in ip_local_port_range (Ubuntu:
+# 32768-60999); a block inside it (the DentalOS standard 57400) can find one of its ports taken by an outgoing
+# connection when a service starts. Protection: net.ipv4.ip_local_reserved_ports — a GLOBAL setting, so Server Setup
+# never writes it: it reports the unreserved ports and prints the command that adds the blocks to the existing list.
+dss_eph_range() { awk '{ print $1, $2 }' "$(dss_path /proc/sys/net/ipv4/ip_local_port_range)" 2>/dev/null; }
+dss_eph_reserved() { tr -d ' \n' < "$(dss_path /proc/sys/net/ipv4/ip_local_reserved_ports)" 2>/dev/null; }
+# dss_eph_unreserved <base> <end>: prints the part of the block inside the ephemeral range and not reserved (empty = safe).
+dss_eph_unreserved() {
+  local lo hi; read -r lo hi <<< "$(dss_eph_range)"; [[ "${lo:-}" =~ ^[0-9]+$ ]] && [[ "${hi:-}" =~ ^[0-9]+$ ]] || return 0
+  local a=$1 b=$2; [ "$a" -lt "$lo" ] && a=$lo; [ "$b" -gt "$hi" ] && b=$hi; [ "$a" -le "$b" ] || return 0
+  printf '%s\n' "$(dss_eph_reserved)" | awk -v a="$a" -v b="$b" -F, '
+    { for (i = 1; i <= NF; i++) { n = split($i, r, "-"); s = r[1]; e = (n > 1 ? r[2] : r[1]); if (s ~ /^[0-9]+$/) { rs[++k] = s; re[k] = e } } }
+    END { first = ""; for (p = a; p <= b; p++) { ok = 0; for (j = 1; j <= k; j++) if (p >= rs[j] && p <= re[j]) { ok = 1; break }
+            if (!ok) { if (first == "") first = p; last = p } }
+          if (first != "") printf "%s-%s", first, last }'
+}
+# Command (printed, never executed) that adds <ranges> to the reserved list, keeping the existing reservations.
+dss_eph_command() {
+  local cur; cur=$(dss_eph_reserved)
+  printf "sudo sh -c \"echo 'net.ipv4.ip_local_reserved_ports = %s' > /etc/sysctl.d/60-dentalos-reserved-ports.conf\" && sudo sysctl --system" "${cur:+$cur,}$1"
+}
+
 dss_alloc_port_base() {
   local lo=${CFG_PORT_POOL%-*} hi=${CFG_PORT_POOL#*-} b
   for ((b = lo; b <= hi; b += 100)); do dss_port_block_free "$b" && { echo "$b"; return 0; }; done
@@ -215,6 +237,10 @@ dss_conflicts() {
     set -- $prof; [ "$1" = "$R_PORT_BASE" ] && [ "$2" = "$R_SUBNET_PREFIX" ] || printf '%s : profil %s/%s ≠ réservé %s/%s ; ' "$id" "$1" "$2" "$R_PORT_BASE" "$R_SUBNET_PREFIX"; done)
   if [ -z "$out" ]; then chk 13 dentalos-profiles reco OK "profils DentalOS des environnements gérés conformes aux réservations"
   else chk 13 dentalos-profiles reco FAIL "${out}corriger par init-profile avec les valeurs de « app handoff »"; fi
+  local eph="" u; for id in $(dss_reg_ids); do dss_reg_load "$id" && [ -n "$R_PORT_BASE" ] || continue
+    u=$(dss_eph_unreserved "$R_PORT_BASE" "${R_PORT_END:-$((R_PORT_BASE + 99))}"); [ -z "$u" ] || eph+="${eph:+,}$u"; done
+  if [ -z "$eph" ]; then chk 13 ephemeral-ports reco OK "blocs réservés hors des ports éphémères, ou réservés (ip_local_reserved_ports)"
+  else chk 13 ephemeral-ports reco WARN "ports $eph dans la plage éphémère ($(dss_eph_range | tr ' ' '-')) non réservés : une connexion sortante peut occuper un port au démarrage d'un service. Réservation (réglage global, décision de l'administrateur) : $(dss_eph_command "$eph")"; fi
   out=$(for id in $(dss_reg_ids); do dss_reg_load "$id" && [ -n "$R_TAILSCALE_SERVICE" ] && echo "$R_TAILSCALE_SERVICE"; done | sort | uniq -d | tr '\n' ' ')
   if [ -z "$out" ]; then chk 13 tailscale-services reco OK "services Tailscale distincts"; else chk 13 tailscale-services reco FAIL "service en double : $out"; fi
 }

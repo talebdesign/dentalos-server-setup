@@ -1,6 +1,6 @@
 # Manuel du technicien — DentalOS Server Setup
 
-Version du manuel : 1.0.0-rc.4 (release candidate, **non qualifiée pour une installation commerciale**) · 2026-12-11
+Version du manuel : 1.0.0-rc.6 (candidate consolidée, **non qualifiée pour une installation commerciale**) · 2026-12-13
 Éditeur : Abdelilah Taleb · Produit : DentalOS Server Setup · Licence du logiciel : Apache 2.0
 
 Ce manuel permet de préparer un serveur sans autre assistance. Il concerne **uniquement** DentalOS Server Setup :
@@ -55,7 +55,8 @@ installé, un compte administrateur personnel (membre de `sudo`), partitionnemen
 
 Brancher en Ethernet ; dans la box du cabinet, **réserver** l'adresse IP du serveur (adresse MAC → IP fixe). Noter
 le réseau du cabinet (ex. `192.168.1.0/24`) et l'adresse du serveur. Le serveur doit joindre en HTTPS
-github.com, archive.ubuntu.com, download.docker.com et pkgs.tailscale.com (pas de préparation hors ligne).
+github.com, archive.ubuntu.com, download.docker.com et pkgs.tailscale.com (pas de préparation hors ligne). Site qui
+impose un proxy : `HTTPS_PROXY=http://<hôte>:<port>` dans la configuration (sans identifiants ; direct par défaut).
 
 ### A.6 Accès SSH du technicien
 
@@ -70,7 +71,8 @@ ssh <compte>@<adresse du serveur>
 ### A.7 SSD externe de sauvegarde
 
 Étiqueter le disque (numéro de série noté). Disque neuf : il sera formaté depuis le menu **7** (confirmation par
-numéro de série). Disque déjà formaté en ext4 : il suffit de noter son UUID (menu **7 → 2**).
+numéro de série). Disque déjà formaté en ext4 : il suffit de noter son UUID (menu **7 → 2**). Pour DentalOS Local
+chez un client, le SSD est **obligatoire** et doit être configuré **avant** de créer l'environnement (sinon refus).
 
 ---
 
@@ -84,7 +86,7 @@ Dépôt officiel : `https://github.com/talebdesign/dentalos-server-setup` — ru
 ### B.2 Télécharger (compte ordinaire, sans sudo)
 
 ```sh
-V=<version, ex. 1.0.0-rc.4>
+V=<version, ex. 1.0.0-rc.6>
 B=https://github.com/talebdesign/dentalos-server-setup/releases/download/v$V
 mkdir -p ~/dentalos-server-setup && cd ~/dentalos-server-setup
 curl -fL --remote-name-all $B/dentalos-server-setup-$V.tar.gz $B/verify-release.sh $B/manifest.json $B/manifest.json.sig $B/CHANGELOG.md $B/SHA256SUMS $B/SHA256SUMS.sig
@@ -161,11 +163,11 @@ confirmée ; `Entrée` revient au menu. Le menu fonctionne en console comme en S
 | **1** Diagnostic | état complet, sans rien modifier | aucun | tableau OK/WARN/FAIL et verdict READY / READY WITH WARNINGS / NOT READY | aucune (lecture seule) |
 | **c** Configuration | écrire `/etc/dentalos-server/server.conf` | aucun | assistant : administrateur (le compte qui a lancé sudo), clé publique (fichier ou collée), fuseau, réseau, adresse, UFW, Tailscale, SSD (UUID), rétention ; résumé ; enregistrement validé | clé privée collée → refus ; valeur interdite → refus ; `q` → rien n'est écrit |
 | **2** Préparation | les 13 étapes | configuration (sinon l'assistant s'ouvre) | simulation détaillée sur demande, confirmation, exécution, verdict ; reprise proposée si une préparation précédente est incomplète | étape 01 bloquante → arrêt sans modification ; étape en échec → message + reprise au prochain passage |
-| **3** Environnement | un environnement par application | préparation faite | profil DentalOS Local / Sanad / personnalisé, valeurs modifiables, simulation, confirmation | compte existant hors registre → refus ; bloc de ports occupé → refus |
+| **3** Environnement | un environnement par application | préparation faite ; DentalOS Local : SSD configuré, clé SSH | profil DentalOS Local / Sanad / personnalisé, valeurs modifiables, simulation, confirmation | compte existant hors registre → refus ; bloc de ports occupé → refus ; DentalOS Local sans SSD ou sans clé → refus |
 | **4** Gérer | vérifier, conflits, paramètres pour l'installateur, plan de désinstallation | environnements | rapports | — |
 | **5** SSH | durcir, confirmer, annuler, lister/révoquer les clés, comptes | clé personnelle valide | SSH par clés uniquement, root refusé, retour arrière automatique 10 min sans confirmation | pas de clé → mots de passe conservés (pas de verrouillage) |
-| **6** Réseau | plan et application du pare-feu, confirmation, Tailscale, commandes Serve, diagnostic réseau | configuration | règles ajoutées (jamais de réinitialisation), désactivation automatique 10 min sans confirmation | accès SSH non prouvé → pare-feu NON activé |
-| **7** Stockage | disques et LVM (lecture), disques candidats, application, formatage d'un SSD, procédure LVM | SSD branché | montage par UUID, dossiers de sauvegarde par application | formatage : double confirmation tapée (numéro de série, puis `FORMATER`) |
+| **6** Réseau | plan du pare-feu, préparation des règles (étape 09), **8** activation après la recette, confirmation, Tailscale, commandes Serve, diagnostic réseau | configuration | règles ajoutées (jamais de réinitialisation) ; activation : désactivation automatique 10 min sans confirmation | accès SSH non prouvé → pare-feu NON activé |
+| **7** Stockage | disques et LVM (lecture), disques candidats, application, formatage d'un SSD, procédure LVM, **6** reprise du dossier d'un serveur précédent | SSD branché | montage par UUID, dossiers de sauvegarde par application | formatage : double confirmation tapée (numéro de série, puis `FORMATER`) ; reprise : nom du compte tapé ; `/etc/fstab` vers un autre point de montage → arrêt sans modification |
 | **8** Services | ordre de démarrage, moteurs Docker, unités en échec | préparation | état ; réapplication de l'étape 07 sur demande | — |
 | **9** Fiches d'accès | fiche client par environnement | environnement | Markdown + HTML imprimable dans `/var/log/dentalos-server/reports/` | identifiant inconnu |
 | **10** Conformité | rapport final | aucun | `latest.txt` (technicien) et `latest.json` (DentalOS Dashboard) | — |
@@ -180,6 +182,9 @@ Sans terminal interactif (script), le menu n'est pas affiché : utiliser les com
 `$ sudo dentalos-server-setup resume` reprend ; `$ sudo dentalos-server-setup step <NN>` rejoue une étape ;
 `$ sudo dentalos-server-setup status` affiche l'état. Les étapes sont idempotentes : les relancer ne duplique rien.
 
+> `init` = serveur neuf ou dédié. Sur un serveur partagé existant, **jamais `init`** (il changerait pour tout l'hôte
+> SSH, journald, fail2ban et un fuseau encore en `UTC`) : seulement `app add` / menu **3**.
+
 | Étape | Ce qu'elle fait | Ce qu'elle ne fait jamais |
 |---|---|---|
 | 01 Matériel | contrôle (processeur, mémoire, disques, LVM, réseau, DNS, Internet, existant) ; liste de contrôle manuelle : `$ sudo dentalos-server-setup checklist` | modifier quoi que ce soit ; un prérequis bloquant arrête tout **avant** toute modification |
@@ -190,15 +195,18 @@ Sans terminal interactif (script), le menu n'est pas affiché : utiliser les com
 | 06 Comptes | administrateur, techniciens, environnements listés dans `APPS` | reprendre un compte existant ; donner sudo à un compte applicatif |
 | 07 Systemd | ordre de démarrage borné par application, journal persistant | attendre Internet ou Tailscale au démarrage |
 | 08 SSH | clés seulement (si clé valide), root refusé, fail2ban, révocation | verrouiller : retour arrière automatique si non confirmé |
-| 09 Pare-feu | UFW : règles ajoutées, règles Server Setup obsolètes retirées | réinitialiser ; activer sans accès SSH prouvé ; activer sur serveur partagé sans accord |
+| 09 Pare-feu | UFW : règles ajoutées, règles Server Setup obsolètes retirées ; par défaut règles **préparées**, UFW activé plus tard (`firewall enable`, après la recette) | réinitialiser ; activer sans accès SSH prouvé ; activer sur serveur partagé sans accord |
 | 10 Heure | fuseau, NTP, horloge matérielle en UTC | changer le fuseau d'un serveur partagé déjà réglé |
-| 11 Stockage | SSD externe par UUID (`nofail`), point de montage protégé, dossiers par application | formater ; supprimer une sauvegarde |
+| 11 Stockage | SSD externe par UUID (`nofail`), point de montage protégé, un dossier par application (DentalOS Local : au nom de son compte, `/mnt/dentalos-backup/<compte>`) | formater ; supprimer une sauvegarde ; modifier une ligne `/etc/fstab` existante (point de montage différent → arrêt) |
 | 12 Tailscale | installation officielle, enrôlement par clé à usage unique | `tailscale serve reset` ; modifier un service existant |
 | 13 Diagnostic | rapport final | — |
 
-Confirmations (étapes 08 et 09) : **garder la session ouverte**, ouvrir une **nouvelle** connexion depuis votre poste
+Confirmations : **garder la session ouverte**, ouvrir une **nouvelle** connexion depuis votre poste
 (`ssh <compte>@<adresse>` doit réussir ; `ssh -o PubkeyAuthentication=no <compte>@<adresse>` doit être refusé), puis
-`$ sudo dentalos-server-setup ssh confirm` et `$ sudo dentalos-server-setup firewall confirm` (ou menu 5 / 6).
+`$ sudo dentalos-server-setup ssh confirm` (menu 5). Pare-feu (`FIREWALL_ACTIVATION=after-acceptance`, défaut) : après
+la recette des applications, `$ sudo dentalos-server-setup firewall enable` (menu **6 → 8**), nouvelle connexion et
+accès aux applications testés, puis `$ sudo dentalos-server-setup firewall confirm` (menu 6 → 3). Avec `during-setup`,
+UFW est activé par l'étape 09 et se confirme de même.
 
 ---
 
@@ -206,7 +214,7 @@ Confirmations (étapes 08 et 09) : **garder la session ouverte**, ouvrir une **n
 
 | Action | Commande (ou menu) |
 |---|---|
-| Environnement DentalOS Local | menu **3** → 1 (compte `dentalos_local`, 6 Go, 250 %, ports +54/+64 au LAN, `svc:dentalos`) |
+| Environnement DentalOS Local | menu **3** → 1 (compte `dentalos_local`, 6 Go, 250 %, bloc `57400` si libre, ports +54/+64 au LAN, `svc:dentalos`) ; SSD configuré et clé SSH obligatoires (laboratoire sans SSD : `BACKUP_EXEMPT=lab` dans `apps.d/<id>.conf`) |
 | Environnement Sanad | menu **3** → 2 (compte `sanad_app`, 2 Go, 100 %, `svc:sanad`) |
 | Environnement personnalisé | menu **3** → 3, ou `$ sudo dentalos-server-setup app add --id <id> APP_KIND=generic APP_USER=<compte> MEMORY_MAX=2G CPU_QUOTA=100%` |
 | Paramètres pour l'installateur | `$ sudo dentalos-server-setup app handoff <id>` (et `~<compte>/.config/dentalos-server/handoff.env`) |
@@ -223,8 +231,10 @@ Confirmations (étapes 08 et 09) : **garder la session ouverte**, ouvrir une **n
 > Un **plan de désinstallation n'est pas une autorisation** : il est seulement affiché ; l'exécuter est une
 > décision du propriétaire, ligne par ligne. Les sauvegardes ne font jamais partie du plan.
 
-L'application elle-même s'installe ensuite **par son installateur**, connecté en SSH sous le compte de
-l'environnement (pas avec `su`).
+L'application elle-même s'installe ensuite **par son installateur**, dans une session SSH **directe** du compte de
+l'environnement (ni `su`, ni `sudo -iu`). DentalOS Local : kit signé et paquet de version, `init-profile
+--from-handoff --environment PROD`, `preflight`, `install --mode new --release … --clinic-config …` (mode B :
+`--mode recovery`) — commandes exactes : `app handoff <id>`.
 
 ---
 
@@ -250,6 +260,9 @@ technicien : `$ sudo dentalos-server-setup ssh revoke <clé.pub | SHA256:…>`.
 |---|---|
 | SSH inaccessible après durcissement | attendre 10 min (retour arrière automatique) ; sinon console : `$ sudo dentalos-server-setup ssh rollback` |
 | Pare-feu bloque | 10 min ; console : `$ sudo dentalos-server-setup firewall rollback` ; plan : `firewall plan` |
+| « UFW préparé, non activé » | normal avant la recette : `$ sudo dentalos-server-setup firewall enable` ensuite |
+| SSD obligatoire / `BACKUP_MOUNT` refusé (DentalOS Local) | configurer le SSD (menu **7**), `BACKUP_MOUNT=/mnt/dentalos-backup` |
+| Dossier de sauvegarde d'un serveur précédent | `$ sudo dentalos-server-setup storage adopt <id>` (menu **7 → 6**), puis `step 11` |
 | Docker « injoignable » pour une application | `$ sudo dentalos-server-setup app verify <id>` ; `$ sudo loginctl enable-linger <compte>` |
 | « paquet docker.io installé » | Docker d'Ubuntu présent : à traiter avec les responsables des applications qui l'utilisent ; rien n'a été modifié |
 | Réseau / DNS / Internet | menu **6 → 7** (route, DNS, accès aux dépôts) |
@@ -258,6 +271,9 @@ technicien : `$ sudo dentalos-server-setup ssh revoke <clé.pub | SHA256:…>`.
 | Disque plein / ressources insuffisantes | menu **7 → 1** ; procédure d'agrandissement LVM : menu **7 → 5** (jamais automatique) |
 | Après un redémarrage | menu **8** ; `$ sudo dentalos-server-check` |
 | Une étape échoue | lire le message, corriger, menu **2** (reprise proposée) ou `$ sudo dentalos-server-setup resume` |
+
+Accès de secours : console locale (compte administrateur et mot de passe de console) ; retours arrière automatiques
+de 10 min (SSH, pare-feu) ; SSH par Tailscale (`tailscale0`) si le LAN est coupé.
 
 Journal : `/var/log/dentalos-server/setup.log`. Détails : `docs/depannage.md`. Mise à jour de l'outil :
 `docs/mise-a-jour.md` (les environnements ne sont jamais modifiés par une mise à jour de l'outil).

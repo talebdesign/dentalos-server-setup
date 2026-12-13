@@ -10,9 +10,9 @@
 │  UID/GID, subuid/subgid propres │ idem, plages disjointes       │ idem                                        │
 │  dockerd rootless + socket      │ dockerd rootless + socket     │ …                                           │
 │  pool 10.200.0.0/16             │ pool 10.201.0.0/16            │                                             │
-│  ports 61000-61099, 10.249.64.x │ ports 61100-61199, 10.249.65.x│                                             │
+│  ports 57400-57499, 10.249.64.x │ ports 61000-61099, 10.249.65.x│                                             │
 │  plafonds user-<uid>.slice      │ plafonds                      │                                             │
-│  /mnt/dentalos-backup/<id> 700  │ /mnt/dentalos-backup/<id> 700 │                                             │
+│  /mnt/dentalos-backup/<compte>  │ /mnt/dentalos-backup/<id> 700 │                                             │
 │  dentalos-wait-addresses@<id>   │ (boucle locale : inutile)     │                                             │
 ├──────────────────────────── Couche 1 — Système commun (Server Setup : init, étapes 01-13) ──────────────────┤
 │  Ubuntu 24.04 · mises à jour de sécurité · SSH durci · UFW · NTP/fuseau · journal · Tailscale (svc: par app) │

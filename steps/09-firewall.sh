@@ -11,6 +11,9 @@
 # tailnet's ACL/grants (step 12), not by UFW.
 # Enabling UFW (only when it was inactive): dedicated server, or FIREWALL_ENABLE_ON_SHARED=1 after review of the
 # exposed services it would cut; automatic disable 10 minutes later unless `firewall confirm`.
+# When: FIREWALL_ACTIVATION=after-acceptance (default, DentalOS Local STD-08) — step 09 only PREPARES the rules (UFW
+# stays inactive) and the technician enables it after the applications' acceptance (`firewall enable`);
+# during-setup — step 09 enables it right away (behaviour of 1.0.0-rc.4/rc.5).
 
 # shellcheck shell=bash
 step_09_title() { echo "Configuration du pare-feu"; }
@@ -71,7 +74,7 @@ step_09_apply() {
   [ "$CFG_FIREWALL" = ufw ] || { say "FIREWALL=skip : pare-feu non géré par Server Setup"; return 0; }
   local other; if other=$(dss_other_firewall); then warn "pare-feu $other actif : UFW non touché (règles à reporter à la main)"; return 0; fi
   [ -n "$(dss_lan_subnets)" ] || warn "réseau LAN indéterminé (LAN_SUBNETS) : aucune règle LAN"
-  local active=0; ufw status 2>/dev/null | grep -q '^Status: active' && active=1
+  local active=0; LC_ALL=C ufw status 2>/dev/null | grep -q '^Status: active' && active=1
   # IPv6 handled by UFW too (default deny applies to both families).
   grep -qs '^IPV6=yes' "$(dss_path /etc/default/ufw)" || warn "/etc/default/ufw : IPV6 n'est pas « yes » (IPv6 non filtré par UFW) — non modifié"
 
@@ -87,9 +90,20 @@ step_09_apply() {
 
   if [ "$active" = 1 ]; then
     say "UFW déjà actif : règles ajoutées si absentes ; politique par défaut et règles d'autres origines inchangées"
-    ufw status verbose 2>/dev/null | grep -q 'Default: deny (incoming)' || warn "UFW actif mais l'entrée n'est pas refusée par défaut (non modifié)"
+    LC_ALL=C ufw status verbose 2>/dev/null | grep -q 'Default: deny (incoming)' || warn "UFW actif mais l'entrée n'est pas refusée par défaut (non modifié)"
     return 0
   fi
+  if [ "$CFG_FIREWALL_ACTIVATION" = after-acceptance ]; then
+    [ "$(dss_state_get firewall_confirm)" = done ] || dss_state_set firewall_confirm prepared
+    say "règles préparées, UFW NON activé (activation après la recette des applications : sudo dentalos-server-setup firewall enable)"
+    return 0
+  fi
+  dss_fw_enable "$rerr"
+}
+
+# Activation of UFW (inactive): `firewall enable` after the acceptance, or step 09 with FIREWALL_ACTIVATION=during-setup.
+dss_fw_enable() { # [rule errors 0|1]
+  local rerr=${1:-0}
   if dss_server_shared && [ "$CFG_FIREWALL_ENABLE_ON_SHARED" != 1 ]; then
     warn "serveur partagé et UFW inactif : activation NON faite (elle couperait des services d'autres applications). Revoir « dentalos-server-setup firewall plan », puis FIREWALL_ENABLE_ON_SHARED=1"
     return 0
@@ -204,13 +218,28 @@ dss_fw_uncovered() {
 
 dss_fw_plan() {
   echo "Règles souhaitées (ufw) :"; dss_fw_rules | sed 's/^/  ufw /'
-  echo; echo "État actuel :"; ufw status verbose 2>/dev/null | sed 's/^/  /'
+  echo; echo "État actuel :"; LC_ALL=C ufw status verbose 2>/dev/null | sed 's/^/  /'
   echo; echo "Services exposés hors boucle locale non couverts : $(dss_fw_uncovered)"
   dss_server_shared && echo "Serveur PARTAGÉ : activation seulement avec FIREWALL_ENABLE_ON_SHARED=1."
+  [ "$CFG_FIREWALL_ACTIVATION" != after-acceptance ] || echo "Activation après la recette des applications : sudo dentalos-server-setup firewall enable"
   return 0
 }
+dss_fw_enable_cmd() { # firewall enable: after the acceptance of the applications (STD-08)
+  [ "$CFG_FIREWALL" = ufw ] || die "FIREWALL=skip : pare-feu non géré par Server Setup"
+  local other; if other=$(dss_other_firewall); then die "pare-feu $other actif : UFW non activé"; fi
+  LC_ALL=C ufw status 2>/dev/null | grep -q '^Status: active' && { say "UFW déjà actif : rien à activer (règles : étape 09)"; return 0; }
+  local rules r rerr=0
+  rules=$(dss_fw_rules) || die "registre illisible : pare-feu non activé"
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    if [ "$DSS_DRY_RUN" = 1 ]; then act "règle" ufw $r
+    elif ! dss_ufw_rule "$r"; then rerr=1; warn "règle refusée par ufw : $r"; fi
+  done <<< "$rules"
+  dss_fw_enable "$rerr" || return $?
+  [ "$DSS_DRY_RUN" = 1 ] || LC_ALL=C ufw status 2>/dev/null | grep -q '^Status: active' || { warn "UFW toujours inactif (voir ci-dessus)"; return "$EX_HUMAN"; }
+}
 dss_fw_confirm() {
-  ufw status 2>/dev/null | grep -q '^Status: active' || { dss_state_set firewall_confirm rolled-back; die "UFW est inactif (désactivation automatique déjà faite ?) : rien à confirmer — relancer l'étape 09"; }
+  LC_ALL=C ufw status 2>/dev/null | grep -q '^Status: active' || { dss_state_set firewall_confirm rolled-back; die "UFW est inactif (désactivation automatique déjà faite ?) : rien à confirmer — relancer « firewall enable »"; }
   systemctl stop "$DSS_UFW_UNIT.timer" 2>/dev/null && say "désactivation automatique du pare-feu annulée" || say "aucune désactivation en attente"
   dss_state_set firewall_confirm done
 }
@@ -218,7 +247,7 @@ dss_fw_rollback() { act "désactiver UFW (règles conservées)" ufw disable; sys
 
 step_09_check() {
   [ "$CFG_FIREWALL" = ufw ] || { chk 09 firewall info SKIP "pare-feu non géré (FIREWALL=skip)"; dss_exposure_check; return 0; }
-  local st; st=$(ufw status verbose 2>/dev/null)
+  local st; st=$(LC_ALL=C ufw status verbose 2>/dev/null)
   if printf '%s\n' "$st" | grep -q '^Status: active'; then
     chk 09 ufw-active reco OK "UFW actif"
     printf '%s\n' "$st" | grep -q 'deny (incoming)' && chk 09 ufw-default reco OK "entrées refusées par défaut" || chk 09 ufw-default reco WARN "entrées non refusées par défaut"
@@ -236,6 +265,8 @@ step_09_check() {
     grep -qs '^IPV6=yes' "$(dss_path /etc/default/ufw)" && chk 09 ufw-ipv6 reco OK "IPv6 filtré" || chk 09 ufw-ipv6 reco WARN "IPv6 non filtré par UFW"
   else
     if dss_server_shared; then chk 09 ufw-active reco WARN "UFW inactif (serveur partagé : activation à décider, voir firewall plan)"
+    elif [ "$CFG_FIREWALL_ACTIVATION" = after-acceptance ] && [ "$(dss_state_get firewall_confirm)" = prepared ]; then
+      chk 09 ufw-active reco WARN "UFW préparé, non activé : à activer après la recette des applications (firewall enable)"
     else chk 09 ufw-active reco FAIL "UFW inactif"; fi
   fi
   case "$(dss_state_get firewall_confirm)" in pending) systemctl is-active --quiet "$DSS_UFW_UNIT.timer" 2>/dev/null \

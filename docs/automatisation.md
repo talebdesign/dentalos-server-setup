@@ -15,8 +15,10 @@ sudo dentalos-server-check --json                                               
 - Sans opérateur pour tester une nouvelle connexion : `SSH_AUTO_CONFIRM=1` / `FIREWALL_AUTO_CONFIRM=1` suppriment le
   retour arrière automatique **après** les validations (`sshd -t`, accès par clé, chemin SSH prouvé). Sinon le
   durcissement est annulé après 10 minutes et le code 4 est renvoyé. Ne pas les utiliser en interactif.
-- Le pare-feu n'est activé qu'avec `--yes` ou `FIREWALL_AUTO_CONFIRM=1`, et jamais sur un serveur partagé sans
-  `FIREWALL_ENABLE_ON_SHARED=1`.
+- Le pare-feu n'est activé par l'étape 09 qu'avec `FIREWALL_ACTIVATION=during-setup` (défaut `after-acceptance` :
+  règles préparées, activation par `firewall enable` après la recette), puis seulement avec `--yes` ou
+  `FIREWALL_AUTO_CONFIRM=1`, et jamais sur un serveur partagé sans `FIREWALL_ENABLE_ON_SHARED=1`.
+- Jamais `init` sur un serveur partagé existant : `app add` seulement.
 - Changement de réseau (préparation en atelier, livraison au cabinet) : mettre à jour `LAN_SUBNETS` /
   `SERVER_LAN_IP`, puis `step 09` (retire les seules règles Server Setup devenues obsolètes) et `app add` de chaque
   environnement exposé.

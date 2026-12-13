@@ -21,11 +21,13 @@
    cd dentalos-server-setup-$V && sudo bin/dentalos-server-setup verify && sudo bin/dentalos-server-setup self-install
    sudo dentalos-server-setup
    ```
-5. **Menu** : `1` diagnostic → `c` configuration → `2` préparation → nouvelle connexion SSH depuis votre poste, puis
-   `5`/`6` confirmations → `3` un environnement par application → `9` fiche client → `10` rapport.
-6. **Installer l'application** par son propre installateur, en SSH sous le compte de l'environnement
-   (`sudo dentalos-server-setup app handoff <id>` donne les paramètres).
+5. **Menu** : `1` diagnostic → `c` configuration → `2` préparation (jamais sur un serveur partagé existant : `3`
+   seulement) → nouvelle connexion SSH depuis votre poste, puis `5` confirmation → `7` SSD de sauvegarde (obligatoire
+   avant DentalOS Local client) → `3` un environnement par application.
+6. **Installer l'application** par son propre installateur, dans une session SSH **directe** du compte de
+   l'environnement (`sudo dentalos-server-setup app handoff <id>` donne les commandes). Après la recette : `6 → 8`
+   activation du pare-feu, nouvelle connexion testée, `firewall confirm` → `9` fiche client → `10` rapport.
 7. **Remettre** au propriétaire : fiche d'accès client, rapport `latest.txt`, procès-verbal de recette ; sous pli
    séparé : mot de passe de console de l'administrateur. Jamais de clé privée.
 
-Secours : console + `sudo dentalos-server-setup ssh rollback` / `firewall rollback`.
+Secours : console, retours arrière automatiques de 10 min, SSH par Tailscale ; `sudo dentalos-server-setup ssh rollback` / `firewall rollback`.

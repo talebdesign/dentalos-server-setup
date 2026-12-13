@@ -23,10 +23,11 @@ Cabinet : ____________________ Serveur : ____________________ Technicien : _____
 - [ ] Configuration (menu `c`) : clé personnelle de l'administrateur, réseau, SSD
 - [ ] Préparation (menu `2`) terminée · verdict : ______________________
 - [ ] Nouvelle connexion SSH par clé réussie · mot de passe refusé · root refusé · `ssh confirm` fait
-- [ ] Pare-feu actif · accès des applications testé depuis un poste du LAN · `firewall confirm` fait
+- [ ] Pare-feu préparé ; après la recette des applications : `firewall enable`, accès testés depuis un poste du LAN, `firewall confirm` fait
 - [ ] Mot de passe de console de l'administrateur défini et remis sous pli
 
 ## 5. Environnements
+- [ ] DentalOS Local client : SSD de sauvegarde configuré **avant** l'environnement · clé SSH du technicien pour le compte
 - [ ] Environnement ________ (profil ________) créé · `app verify` OK · plafonds : ____ / ____
 - [ ] Environnement ________ (profil ________) créé · `app verify` OK · plafonds : ____ / ____
 - [ ] `app conflicts` : aucun conflit · `app handoff` transmis à l'installateur de l'application
