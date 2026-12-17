@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.0.0-rc.7 — 2026-12-17
+
+Version corrective issue de la qualification commune P5.8 (VM Google Cloud). Schéma de configuration v1,
+`handoff.env` v1 et codes de sortie inchangés ; aucune nouvelle clé.
+- **DSS-D03 corrigé — serveur faussement « PARTAGÉ »** : un compte qui n'a qu'une plage subuid (attribuée d'office
+  par `useradd` sur Ubuntu 24.04 : compte `ubuntu` des images cloud, compte d'un technicien) n'est plus un
+  « environnement non géré ». Un compte hors registre est un environnement s'il a : session persistante (linger), socket
+  Docker rootless, profil DentalOS, données ou unités de conteneurs rootless (`~/.local/share/docker|containers`,
+  `~/.config/containers`, unité utilisateur `docker.service`) avec une plage subuid, ou un service à l'écoute sur une
+  adresse autre que la boucle locale. Le serveur est aussi partagé si un moteur de conteneurs système tourne (Docker apt
+  ou snap, Podman, LXD). Inventaire et rapport JSON : nouveau champ `reasons` (motifs de la détection). Effets
+  corrigés : politique de mise à jour `full` sur un serveur dédié, `firewall enable` sans `FIREWALL_ENABLE_ON_SHARED`.
+  Limite : une application lancée sous un compte système (uid < 1000) n'est pas un « environnement » ; les services
+  exposés sans règle restent signalés par `firewall plan` / `firewall enable` avant activation.
+- **DSS-D04 corrigé — SSD absent** : disque de sauvegarde configuré mais absent, non monté, en lecture seule ou non
+  inscriptible = `backup-disk` **bloquant** (NOT READY) s'il existe un environnement DentalOS Local non exempté
+  (cohérent avec « SSD obligatoire ») ; sinon signalé comme avant. Messages : « le rebrancher, puis sudo mount -a ».
+- **DSS-O01** : les options `--dry-run`, `--yes`, `--non-interactive` et `--no-color` sont aussi acceptées après la
+  commande (`firewall enable --yes`). Documentation : SSD rebranché à chaud → `sudo mount -a` puis diagnostic.
+- **DSS-D02** : la documentation et l'aide ne mentionnent plus l'ISO automatique ; prérequis : Ubuntu Server 24.04 LTS
+  installé manuellement depuis l'ISO officielle Canonical.
+
 ## 1.0.0-rc.6 — 2026-12-13
 
 Candidate consolidée : reprend les changements de la 1.0.0-rc.5 (**jamais publiée**, ci-dessous) et aligne Server

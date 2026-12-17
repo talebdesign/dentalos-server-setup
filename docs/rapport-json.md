@@ -22,7 +22,7 @@ Produit par `dentalos-server-check --json` (stdout) et à chaque diagnostic dans
       "expose": "54/tcp:lan", "bind_addresses": "", "tailscale_service": "svc:…", "backend_port": 61053,
       "memory_max": "6G", "cpu_quota": "250%", "tasks_max": 4096, "backup_dir": "", "services": "", "status": "prepared",
       "docker_networks": [ { "name": "", "subnets": "" } ] } ],
-  "unmanaged_environments": [ { "user": "", "uid": 0, "linger": true, "subuid": "start+count", "rootless_socket": true, "dentalos_profile": "dentalos:<instance>/<port_base>" } ],
+  "unmanaged_environments": [ { "user": "", "uid": 0, "linger": true, "subuid": "start+count", "rootless_socket": true, "dentalos_profile": "dentalos:<instance>/<port_base>", "reasons": "linger,socket,profile,rootless-data,listener" } ],
   "listeners": [ { "proto": "tcp", "address": "", "port": 0, "uid": 0, "process": "" } ],
   "checks": [ { "step": "01", "id": "cpu-arch", "level": "block | reco | info", "status": "OK | WARN | FAIL | INFO | SKIP", "message": "" } ]
 }

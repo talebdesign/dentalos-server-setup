@@ -104,7 +104,7 @@ t_json_escaping_valid() { load_libs; DSS_CHK_QUIET=1; DSS_CHK=()
 t_report_json_valid_with_apps() { load_libs; dss_load_server_config ""
   mkdir -p "$R/etc/dentalos-server/registry" "$R/proc"; printf 'MemTotal: 16000000 kB\nMemAvailable: 9000000 kB\n' > "$R/proc/meminfo"
   printf 'APP_ID=cab\nAPP_KIND=dentalos-local\nAPP_USER=cab\nUID=1001\nGID=1001\nPORT_BASE=61000\nPORT_END=61099\nSUBNET_PREFIX=10.249.64\nDOCKER_POOL=10.200.0.0/16\nEXPOSE=54/tcp:lan\nBACKEND_PORT=53\n' > "$R/etc/dentalos-server/registry/cab.env"
-  add_user cab 1001; add_user sanad 1003; printf 'sanad:231072:65536\n' > "$R/etc/subuid"
+  add_user cab 1001; add_user sanad 1003; printf 'sanad:231072:65536\n' > "$R/etc/subuid"; mkdir -p "$R/var/lib/systemd/linger"; : > "$R/var/lib/systemd/linger/sanad"
   DSS_CHK_QUIET=1; DSS_CHK=(); chk 01 x block OK "ok"
   local out; out=$(dss_report_json READY); printf '%s' "$out" | json_valid || { echo "$out" | head -c 2000; return 1; }
   assert 'printf "%s" "$out" | grep -q "\"schema\":\"dentalos-server-check/1\""'
@@ -151,7 +151,7 @@ t_firewall_active_never_reset() { load_libs; conf_example; dss_load_server_confi
   assert 'grep -q "^ufw limit in from 192.168.50.0/24" "$DSS_TEST_LOG"' "(chemin UFW réellement exercé)"
   assert '! grep -Eq "^ufw (--force )?reset|^ufw default|^ufw --force enable" "$DSS_TEST_LOG"' "(pare-feu actif : ni reset, ni défauts, ni réactivation)"; }
 t_firewall_shared_not_enabled() { load_libs; conf_example; dss_load_server_config "$T/server.conf"
-  printf 'Status: inactive\n' > "$T/out/ufw"; add_user sanad 1003; printf 'sanad:231072:65536\n' > "$R/etc/subuid"
+  printf 'Status: inactive\n' > "$T/out/ufw"; add_user sanad 1003; printf 'sanad:231072:65536\n' > "$R/etc/subuid"; mkdir -p "$R/var/lib/systemd/linger"; : > "$R/var/lib/systemd/linger/sanad"
   step_09_apply >/dev/null 2>&1
   assert '! grep -q "^ufw --force enable" "$DSS_TEST_LOG"' "(serveur partagé : pas d'activation sans FIREWALL_ENABLE_ON_SHARED=1)"; }
 
@@ -499,5 +499,50 @@ t_keep_pool_dentalos_gets_containerd_store() { load_libs; dss_load_server_config
   R_APP_USER=dos R_UID=1001 R_HOME=/home/dos R_DOCKER_POOL=keep R_APP_KIND=dentalos-local R_APP_ID=cab DSS_DRY_RUN=1
   dss_engine_prereqs() { :; }; app_engine_setup > "$T/e.log" 2>&1
   assert 'grep -q "containerd-snapshotter" "$T/e.log" && ! grep -q "default-address-pools" "$T/e.log"' "(keep : magasin containerd seul)"; }
+
+# ---- rc.7 (P5.8) ---------------------------------------------------------------------------------------------------
+t_shared_subuid_only_account_not_shared() { load_libs; dss_load_server_config ""   # DSS-D03 (compte « ubuntu » GCE)
+  add_user ubuntu 1000; printf 'ubuntu:100000:65536\n' > "$R/etc/subuid"; echo 3 > "$T/out/rc.systemctl"   # pas de Docker système
+  assert '[ -z "$(dss_unmanaged_envs)" ]' "(plage subuid seule : pas un environnement)"
+  assert '! dss_server_shared' "(serveur dédié)"
+  printf 'Status: inactive\n' > "$T/out/ufw"; DSS_CHK_QUIET=1; DSS_CHK=(); step_09_check >/dev/null 2>&1
+  assert '! printf "%s\n" "${DSS_CHK[@]}" | grep -q "serveur partagé"'; }
+t_shared_real_environments_still_detected() { load_libs; dss_load_server_config ""
+  add_user podapp 1004; printf 'podapp:100000:65536\n' > "$R/etc/subuid"; mkdir -p "$R/home/podapp/.local/share/containers"
+  assert 'dss_unmanaged_envs | grep -q "^podapp "' "(données rootless + subuid)"
+  add_user dk 1005; mkdir -p "$R/var/lib/systemd/linger"; : > "$R/var/lib/systemd/linger/dk"
+  assert 'dss_unmanaged_envs | grep -q "^dk "' "(linger)"
+  add_user nosub 1006; mkdir -p "$R/home/nosub/.local/share/docker"
+  assert '! dss_unmanaged_envs | grep -q "^nosub "' "(dossier docker sans plage subuid : pas rootless)"
+  assert 'dss_server_shared'; }
+t_backup_disk_absent_blocks_dentalos() { load_libs; dss_load_server_config ""; mkdir -p "$R/etc/dentalos-server/registry"   # DSS-D04
+  printf '%s\nAPP_ID=cab\nAPP_KIND=dentalos-local\nAPP_USER=dentalos_local\nUID=1001\nHOME=/home/dentalos_local\n' "$DSS_MARK" > "$R/etc/dentalos-server/registry/cab.env"
+  CFG_EXTERNAL_DISK_UUID=1111-2222; : > "$T/out/blkid"
+  DSS_CHK_QUIET=1; DSS_CHK=(); step_11_check >/dev/null 2>&1
+  assert 'printf "%s\n" "${DSS_CHK[@]}" | grep -q "backup-disk|block|FAIL"' && assert '[ "$(dss_verdict)" = "NOT READY" ]'
+  printf '/dev/sdb1\n' > "$T/out/blkid"; DSS_CHK=(); step_11_check >/dev/null 2>&1
+  assert 'printf "%s\n" "${DSS_CHK[@]}" | grep "backup-disk|block|FAIL" | grep -q "NON monté.*mount -a"' "(présent, non monté)"
+  dss_state_set backup_exempt_cab lab; : > "$T/out/blkid"; DSS_CHK=(); step_11_check >/dev/null 2>&1
+  assert 'printf "%s\n" "${DSS_CHK[@]}" | grep -q "backup-disk|reco|FAIL"' "(laboratoire exempté : non bloquant)"; }
+t_backup_disk_absent_other_apps_not_blocking() { load_libs; dss_load_server_config ""
+  CFG_EXTERNAL_DISK_UUID=1111-2222; : > "$T/out/blkid"; DSS_CHK_QUIET=1; DSS_CHK=(); step_11_check >/dev/null 2>&1
+  assert 'printf "%s\n" "${DSS_CHK[@]}" | grep -q "backup-disk|reco|FAIL"' && assert '! printf "%s
+" "${DSS_CHK[@]}" | grep -q "backup-disk|block"'; }
+t_cli_global_switches_after_command() {   # DSS-O01 (rc.6 : version renvoyait du texte, step 10 agissait pour de vrai)
+  local a; a=$(bash "$ROOT/bin/dentalos-server-setup" version --no-color --json 2>&1)
+  assert 'printf "%s" "$a" | json_valid >/dev/null' "(--no-color avant --json, après la commande : retiré des arguments)"
+  printf 'Etc/UTC\n' > "$T/out/timedatectl"
+  bash "$ROOT/bin/dentalos-server-setup" step 10 --dry-run > "$T/s10.log" 2>&1
+  assert 'grep -q "simulation" "$T/s10.log" && ! grep -q "^timedatectl set-" "$DSS_TEST_LOG"' "(--dry-run après « step 10 » : aucune modification)"
+  assert 'bash "$ROOT/bin/dentalos-server-setup" --help | grep -q "also accepted after the command" && bash "$ROOT/bin/dentalos-server-setup" --help | grep -q -- "--no-color"'; }
+t_shared_listener_and_system_engines() { load_libs; dss_load_server_config ""; echo 3 > "$T/out/rc.systemctl"   # QA rc.7 P2-2
+  add_user odoo 1007; printf 'tcp LISTEN 0 128 0.0.0.0:8069 0.0.0.0:* users:(("python3",pid=%s,fd=3))\n' "$$" > "$T/out/ss"
+  dss_listeners() { printf 'tcp 0.0.0.0 8069 1007 python3\ntcp 127.0.0.1 5432 1008 postgres\n'; }
+  assert 'dss_unmanaged_envs | grep -q "^odoo .* listener$"' "(service exposé : environnement, motif affiché)"
+  add_user local 1008; assert '! dss_unmanaged_envs | grep -q "^local "' "(boucle locale seule : non)"
+  dss_listeners() { :; }; assert '! dss_server_shared' "(plus rien)"
+  systemctl() { [ "$1 $3" = "is-active snap.docker.dockerd.service" ]; }   # fonction locale au test (stub partagé intact)
+  assert 'dss_server_shared' "(Docker snap : partagé)"
+  local out; out=$(dss_report_json READY 2>/dev/null); assert 'printf "%s" "$out" | json_valid >/dev/null'; }
 
 for t in $(declare -F | awk '{ print $3 }' | grep '^t_'); do run_test "${t#t_}" "$t"; done

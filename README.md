@@ -16,7 +16,7 @@ French.*
 Sur un Ubuntu Server 24.04 installé, connecté en console ou en SSH avec un compte administrateur :
 
 ```sh
-V=1.0.0-rc.6
+V=1.0.0-rc.7
 B=https://github.com/talebdesign/dentalos-server-setup/releases/download/v$V
 mkdir -p ~/dentalos-server-setup && cd ~/dentalos-server-setup
 curl -fL --remote-name-all $B/dentalos-server-setup-$V.tar.gz $B/verify-release.sh $B/manifest.json $B/manifest.json.sig $B/CHANGELOG.md $B/SHA256SUMS $B/SHA256SUMS.sig

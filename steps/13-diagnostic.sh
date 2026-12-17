@@ -54,10 +54,10 @@ dss_report_json() {
     printf ']}'
   done
   printf '],"unmanaged_environments":['; first=1
-  local u uid lg sr so pr
-  while read -r u uid lg sr so pr; do [ -n "$u" ] || continue
+  local u uid lg sr so pr rs
+  while read -r u uid lg sr so pr rs; do [ -n "$u" ] || continue
     [ $first = 1 ] || printf ','; first=0
-    printf '{"user":%s,"uid":%s,"linger":%s,"subuid":%s,"rootless_socket":%s,"dentalos_profile":%s}' "$(json_s "$u")" "$(json_n "$uid")" "$(json_b "$lg")" "$(json_s "$sr")" "$(json_b "$so")" "$(json_s "$pr")"
+    printf '{"user":%s,"uid":%s,"linger":%s,"subuid":%s,"rootless_socket":%s,"dentalos_profile":%s,"reasons":%s}' "$(json_s "$u")" "$(json_n "$uid")" "$(json_b "$lg")" "$(json_s "$sr")" "$(json_b "$so")" "$(json_s "$pr")" "$(json_s "$rs")"
   done < <(dss_unmanaged_envs)
   printf '],"listeners":['; first=1
   local proto addr port puid proc
@@ -103,6 +103,6 @@ dss_inventory_text() {
   done
   echo; echo "ENVIRONNEMENTS NON GÉRÉS (détectés, jamais modifiés)"
   local out; out=$(dss_unmanaged_envs)
-  if [ -n "$out" ]; then printf '  %-16s %-6s %-7s %-16s %-8s %s\n' COMPTE UID LINGER SUBUID SOCKET PROFIL; printf '%s\n' "$out" | awk '{ printf "  %-16s %-6s %-7s %-16s %-8s %s\n", $1, $2, $3, $4, $5, $6 }'
+  if [ -n "$out" ]; then printf '  %-16s %-6s %-7s %-16s %-8s %-22s %s\n' COMPTE UID LINGER SUBUID SOCKET PROFIL MOTIFS; printf '%s\n' "$out" | awk '{ printf "  %-16s %-6s %-7s %-16s %-8s %-22s %s\n", $1, $2, $3, $4, $5, $6, $7 }'
   else echo "  aucun"; fi
 }

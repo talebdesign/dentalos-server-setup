@@ -59,6 +59,15 @@ Règles : un compte existant hors du registre n'est jamais repris (choisir un au
 ne redémarre ni ne modifie les autres ; relancer `app add` conserve les réservations ; la désinstallation n'est
 jamais automatique (`app uninstall-plan <id>` affiche le plan, les sauvegardes sont conservées).
 
+Serveur **partagé** = moteur de conteneurs système actif (Docker apt ou snap, Podman, LXD), ou au moins un compte hors
+registre (autre que l'administrateur) qui porte un environnement : session persistante (linger), socket Docker
+rootless, profil DentalOS, données ou unités de conteneurs rootless (`~/.local/share/docker|containers`,
+`~/.config/containers`, unité utilisateur `docker.service`) avec une plage subuid, ou service à l'écoute hors boucle
+locale. Les motifs s'affichent dans l'inventaire (colonne MOTIFS, champ JSON `reasons`). Une plage subuid **seule**
+ne suffit pas (rc.7) : `useradd` en attribue une à chaque nouveau compte sur Ubuntu 24.04 (compte `ubuntu` des images
+cloud, compte d'un technicien). Une application lancée sous un compte système (uid < 1000) n'est pas détectée comme
+environnement : `firewall plan` liste les services exposés sans règle avant toute activation.
+
 Serveur partagé existant (autres applications déjà en service) : **jamais `init`** (toutes les étapes), qui
 modifierait pour tout l'hôte SSH, journald, fail2ban et un fuseau encore en `UTC` ; ajouter l'environnement par
 `app add` (ou le menu **3**) seulement.

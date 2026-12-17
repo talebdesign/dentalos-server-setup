@@ -180,30 +180,42 @@ dss_alloc_docker_pool() (
 )
 
 # ---- Inventory -----------------------------------------------------------------------------------------------
-# Unmanaged environments: accounts that look like application accounts (linger, subordinate range, rootless
-# socket or DentalOS profile) and are not in the registry. "<user> <uid> <linger> <subuid> <socket> <profile>"
+# Unmanaged environments: accounts outside the registry (and other than the administrator) that carry an application:
+# linger, a rootless socket, a DentalOS profile, rootless container data or units (Docker / Podman) next to a
+# subordinate range, or a network listener on a non-loopback address. A subordinate range ALONE is not an environment:
+# useradd gives one to every new account on Ubuntu 24.04 (`ubuntu` account of cloud images, a technician) — DSS-D03.
+# "<user> <uid> <linger> <subuid> <socket> <profile> <reasons>" (reasons: linger,socket,profile,rootless-data,listener)
 dss_unmanaged_envs() (
-  local u uid managed=" " id lg sr so pr
+  local u uid managed=" " id lg sr so pr h rs lsn d
   for id in $(dss_reg_ids); do dss_reg_load "$id" && managed+="$R_APP_USER "; done
   managed+="${CFG_ADMIN_USER:-dentalos-admin} "
+  lsn=" $(dss_listeners | awk '$2 !~ /^(127\.|::1$|localhost)/ && $4 != "-" { print $4 }' | sort -u | tr '\n' ' ')"
   for u in $(dss_human_users); do
     case "$managed" in *" $u "*) continue ;; esac
     uid=$(id -u "$u" 2>/dev/null) || continue
-    lg=no; dss_linger "$u" && lg=yes
+    rs=""
+    lg=no; dss_linger "$u" && { lg=yes; rs+=",linger"; }
     sr=$(awk -F: -v u="$u" '$1 == u { print $2 "+" $3; exit }' "$(dss_path /etc/subuid)" 2>/dev/null); sr=${sr:--}
-    so=no; [ -S "$(dss_path "/run/user/$uid/docker.sock")" ] && so=yes
-    pr=$(dss_dentalos_profile_of "$u" 2>/dev/null | awk '{ print "dentalos:" $3 "/" $1 }'); pr=${pr:--}
-    if [ "$lg" = yes ] || [ "$sr" != - ] || [ "$so" = yes ] || [ "$pr" != - ]; then
-      printf '%s %s %s %s %s %s\n' "$u" "$uid" "$lg" "$sr" "$so" "$pr"
+    so=no; [ -S "$(dss_path "/run/user/$uid/docker.sock")" ] && { so=yes; rs+=",socket"; }
+    pr=$(dss_dentalos_profile_of "$u" 2>/dev/null | awk '{ print "dentalos:" $3 "/" $1 }'); pr=${pr:--}; [ "$pr" = - ] || rs+=",profile"
+    h=$(dss_user_home "$u")
+    if [ "$sr" != - ] && [ -n "$h" ]; then
+      for d in .local/share/docker .local/share/containers .config/systemd/user/docker.service .config/containers; do
+        [ -e "$(dss_path "$h/$d")" ] && { rs+=",rootless-data"; break; }
+      done
     fi
+    case "$lsn" in *" $uid "*) rs+=",listener" ;; esac
+    [ -z "$rs" ] || printf '%s %s %s %s %s %s %s\n' "$u" "$uid" "$lg" "$sr" "$so" "$pr" "${rs#,}"
   done
 )
 
-# Shared server: something else already runs here (unmanaged application accounts, the system Docker daemon,
-# exposed services other than SSH). Server Setup is then more conservative (updates, firewall, time zone).
+# Shared server: something else already runs here (unmanaged application accounts, a system container engine:
+# Docker — apt or snap —, Podman, LXD). Server Setup is then more conservative (updates, firewall, time zone).
 dss_server_shared() {
   [ -n "$(dss_unmanaged_envs)" ] && return 0
-  systemctl is-active --quiet docker.service 2>/dev/null && return 0
+  local u; for u in docker.service snap.docker.dockerd.service podman.service podman.socket lxd.service snap.lxd.daemon.service; do
+    systemctl is-active --quiet "$u" 2>/dev/null && return 0
+  done
   return 1
 }
 

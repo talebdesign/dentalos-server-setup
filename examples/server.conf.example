@@ -27,7 +27,7 @@ SSH_FROM=lan,tailscale
 SSH_DISABLE_PASSWORD=1
 SSH_ALLOW_GROUPS=0
 FAIL2BAN=1
-# Unattended first boot only (Ubuntu Autoinstall): no 10-minute automatic rollback after validation
+# Unattended first boot only (automation, no technician at the console): no 10-minute automatic rollback after validation
 # (sshd -t + administrator key). Interactive installations keep 0: a NEW connection is tested, then `ssh confirm`.
 SSH_AUTO_CONFIRM=0
 

@@ -68,10 +68,16 @@ s'arrête sans rien modifier (à corriger ensemble avec l'éditeur : ligne de `/
 qu'il n'est pas monté, le point de montage vide est **immuable** (`chattr +i`) : aucune
 application ne peut écrire par erreur sur le SSD interne à sa place.
 
+## SSD débranché puis rebranché
+
+Le serveur démarre sans le SSD (`nofail`) et rien n'est écrit sur le SSD interne à sa place. Un SSD rebranché **à
+chaud** n'est pas remonté automatiquement : `sudo mount -a`, puis `sudo dentalos-server-check` (`backup-disk` OK).
+Au redémarrage suivant, il est monté normalement.
+
 ## Contrôles (étape 11 et diagnostic)
 
-Disque non configuré (bloquant s'il existe un environnement DentalOS Local non exempté) · disque absent · présent
-mais non monté · ligne `/etc/fstab` vers un autre point de montage (`backup-fstab`, FAIL) · monté en lecture seule · non inscriptible · plein (seuils
+Disque non configuré, absent, présent mais non monté, en lecture seule ou non inscriptible : **bloquant** (NOT READY) s'il
+existe un environnement DentalOS Local non exempté (rc.7), sinon signalé ·  ligne `/etc/fstab` vers un autre point de montage (`backup-fstab`, FAIL) · plein (seuils
 `DISK_WARN_PCT` / `DISK_CRIT_PCT`) · capacité insuffisante pour la rétention · dossier d'application absent ou
 mal protégé · ancien dossier rc.4 présent · registre ou `handoff.env` non aligné · `BACKUP_MOUNT` non standard pour
 DentalOS Local (bloquant) · exemption de laboratoire · `/`, `/home`, `/var` pleins · budget disque de chaque compte (`DISK_BUDGET_GB`).

@@ -1,6 +1,6 @@
 # Manuel du technicien — DentalOS Server Setup
 
-Version du manuel : 1.0.0-rc.6 (candidate consolidée, **non qualifiée pour une installation commerciale**) · 2026-12-13
+Version du manuel : 1.0.0-rc.7 (corrective après la qualification P5.8, **non qualifiée pour une installation commerciale**) · 2026-12-17
 Éditeur : Abdelilah Taleb · Produit : DentalOS Server Setup · Licence du logiciel : Apache 2.0
 
 Ce manuel permet de préparer un serveur sans autre assistance. Il concerne **uniquement** DentalOS Server Setup :
@@ -39,7 +39,7 @@ fenêtre autorisée par le propriétaire.
 
 ### A.4 Ubuntu Server 24.04 LTS
 
-Installer Ubuntu Server **24.04 LTS** (ISO officielle Canonical ou ISO du cabinet) : architecture amd64, OpenSSH
+Installer Ubuntu Server **24.04 LTS** manuellement depuis l'ISO officielle Canonical : architecture amd64, OpenSSH
 installé, un compte administrateur personnel (membre de `sudo`), partitionnement conseillé avec LVM :
 
 | Volume | Taille (SSD 512 Go) |
@@ -86,7 +86,7 @@ Dépôt officiel : `https://github.com/talebdesign/dentalos-server-setup` — ru
 ### B.2 Télécharger (compte ordinaire, sans sudo)
 
 ```sh
-V=<version, ex. 1.0.0-rc.6>
+V=<version, ex. 1.0.0-rc.7>
 B=https://github.com/talebdesign/dentalos-server-setup/releases/download/v$V
 mkdir -p ~/dentalos-server-setup && cd ~/dentalos-server-setup
 curl -fL --remote-name-all $B/dentalos-server-setup-$V.tar.gz $B/verify-release.sh $B/manifest.json $B/manifest.json.sig $B/CHANGELOG.md $B/SHA256SUMS $B/SHA256SUMS.sig
@@ -267,7 +267,7 @@ technicien : `$ sudo dentalos-server-setup ssh revoke <clé.pub | SHA256:…>`.
 | « paquet docker.io installé » | Docker d'Ubuntu présent : à traiter avec les responsables des applications qui l'utilisent ; rien n'a été modifié |
 | Réseau / DNS / Internet | menu **6 → 7** (route, DNS, accès aux dépôts) |
 | Tailscale non enrôlé | clé à usage unique de l'administrateur du tailnet ; menu **6 → 5** |
-| SSD externe absent | le serveur démarre quand même ; rebrancher ; rien n'est écrit sur le SSD interne à sa place |
+| SSD externe absent | diagnostic NOT READY (DentalOS Local) ; le serveur démarre quand même ; rebrancher, `sudo mount -a`, nouveau diagnostic ; rien n'est écrit sur le SSD interne à sa place |
 | Disque plein / ressources insuffisantes | menu **7 → 1** ; procédure d'agrandissement LVM : menu **7 → 5** (jamais automatique) |
 | Après un redémarrage | menu **8** ; `$ sudo dentalos-server-check` |
 | Une étape échoue | lire le message, corriger, menu **2** (reprise proposée) ou `$ sudo dentalos-server-setup resume` |

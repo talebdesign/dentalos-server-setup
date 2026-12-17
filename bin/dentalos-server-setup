@@ -1,16 +1,18 @@
 #!/bin/bash
 # DentalOS Server Setup — prepares an Ubuntu Server 24.04 to host DentalOS Local and other applications, each in
 # its own isolated environment (account, rootless Docker, ports, networks, backups). It does NOT install the
-# applications (their own installers do). Documentation: docs/ ; contract for Ubuntu Autoinstall:
+# applications (their own installers do). Documentation: docs/ ; unattended use:
 # docs/automatisation.md ; contract with application installers: docs/contrat-installateurs.md.
 #
 # Usage: sudo dentalos-server-setup [options] <command> …   (no command on a terminal: interactive menu — main path)
 #
 # Options
 #   --config <file>      server configuration (default /etc/dentalos-server/server.conf, else defaults)
+#   (the switches below are also accepted after the command, e.g. « firewall enable --yes »)
 #   --dry-run            simulation: every change is printed, nothing is modified
 #   --yes                answer yes to ordinary confirmations (NEVER to an irreversible one: formatting)
-#   --non-interactive    no question at all (Autoinstall); secrets only from files given in the configuration
+#   --non-interactive    no question at all (automation); secrets only from files given in the configuration
+#   --no-color           plain output (no colours)
 #
 # Commands
 #   menu                         interactive menu (default on a terminal)
@@ -48,7 +50,7 @@ for f in "$DSS_HOME"/lib/config.sh "$DSS_HOME"/lib/registry.sh "$DSS_HOME"/steps
 done
 dss_test_guard
 
-usage() { sed -n '2,38p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,40p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 CONFIG_ARG=""
 while [ $# -gt 0 ]; do
@@ -64,8 +66,16 @@ while [ $# -gt 0 ]; do
     *) break ;;
   esac
 done
-export DSS_DRY_RUN DSS_ASSUME_YES DSS_NONINTERACTIVE
 DSS_CMD=${1:-}; [ $# -eq 0 ] || shift
+# The global switches are also accepted after the sub-command (« firewall enable --yes », DSS-O01).
+dss_rest=(); for a in "$@"; do
+  case "$a" in
+    --dry-run) DSS_DRY_RUN=1 ;; --yes) DSS_ASSUME_YES=1 ;; --non-interactive) DSS_NONINTERACTIVE=1 ;;
+    --no-color) C_OK='' C_WARN='' C_FAIL='' C_DIM='' C_B='' C_0='' ;;
+    *) dss_rest+=("$a") ;;
+  esac
+done; set -- "${dss_rest[@]}"; unset dss_rest a
+export DSS_DRY_RUN DSS_ASSUME_YES DSS_NONINTERACTIVE
 DSS_RUN_STAMP=$(dss_stamp)
 DSS_CONFIG_DIR=$(dirname "$(readlink -f "${CONFIG_ARG:-/etc/dentalos-server/server.conf}" 2>/dev/null || echo /etc/dentalos-server/x)")
 

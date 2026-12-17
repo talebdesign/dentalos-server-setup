@@ -1,6 +1,6 @@
 # Installation — télécharger, vérifier, lancer
 
-Prérequis : Ubuntu Server **24.04 LTS** x86_64 installé (ISO officielle ou ISO du cabinet), réseau avec accès HTTPS
+Prérequis : Ubuntu Server **24.04 LTS** x86_64 installé manuellement (depuis l'ISO officielle Canonical), réseau avec accès HTTPS
 sortant (github.com, archive.ubuntu.com, download.docker.com, pkgs.tailscale.com), un compte administrateur
 membre de `sudo`. Outils utilisés, présents dans une installation serveur standard : `curl`, `tar`, `sha256sum`,
 `ssh-keygen`, `sudo`. Pas de préparation hors ligne : le téléchargement et les étapes 02/03/04/12 exigent Internet.
@@ -8,7 +8,7 @@ membre de `sudo`. Outils utilisés, présents dans une installation serveur stan
 ## 1. Télécharger une version précise (compte ordinaire, sans sudo)
 
 ```sh
-V=1.0.0-rc.6
+V=1.0.0-rc.7
 B=https://github.com/talebdesign/dentalos-server-setup/releases/download/v$V
 mkdir -p ~/dentalos-server-setup && cd ~/dentalos-server-setup
 curl -fL --remote-name-all $B/dentalos-server-setup-$V.tar.gz $B/verify-release.sh $B/manifest.json $B/manifest.json.sig $B/CHANGELOG.md $B/SHA256SUMS $B/SHA256SUMS.sig

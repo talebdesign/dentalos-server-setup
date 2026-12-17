@@ -17,7 +17,7 @@ Journal : `/var/log/dentalos-server/setup.log` (600). Rapports : `/var/log/denta
 | plus d'accès SSH après durcissement | test non fait avant `ssh confirm` | attendre 10 min (retour arrière automatique) ; sinon console : `sudo dentalos-server-setup ssh rollback` |
 | plus d'accès après activation d'UFW | règle manquante | 10 min (désactivation automatique) ; console : `sudo dentalos-server-setup firewall rollback` |
 | « UFW préparé, non activé » (WARN) | `FIREWALL_ACTIVATION=after-acceptance` (défaut) : activation laissée au technicien | après la recette des applications : `sudo dentalos-server-setup firewall enable` (menu **6 → 8**), test d'une nouvelle connexion, `firewall confirm` |
-| « UFW inactif (serveur partagé) » | protection : l'activation couperait d'autres services | `sudo dentalos-server-setup firewall plan`, décider, `FIREWALL_ENABLE_ON_SHARED=1` |
+| « UFW inactif (serveur partagé) » | protection : l'activation couperait d'autres services ; motifs : `sudo dentalos-server-setup app list` (colonne MOTIFS) ou `dentalos-server-check --json` (`reasons`) | `firewall plan`, décider, `FIREWALL_ENABLE_ON_SHARED=1` ; motif `listener` dû à un outil temporaire du technicien (serveur de test, `mosh-server`) : l'arrêter, puis relancer le diagnostic |
 | « le compte X existe déjà hors du registre » | compte d'une autre application | choisir un autre `APP_USER` ; jamais de reprise d'un environnement existant |
 | « opération DentalOS en cours (verrou …) » | installation / mise à jour / migration / sauvegarde quotidienne en cours | attendre la fin ; `dentalos-update.sh status` |
 | « disque de sauvegarde externe obligatoire pour DentalOS Local » | `EXTERNAL_DISK_UUID` vide | brancher le SSD, `storage disks`, `EXTERNAL_DISK_UUID`, `step 11`, puis relancer ; laboratoire seulement : `BACKUP_EXEMPT=lab` |
@@ -30,7 +30,7 @@ Journal : `/var/log/dentalos-server/setup.log` (600). Rapports : `/var/log/denta
 | « mettrait à niveau le moteur Docker SYSTÈME » | un Docker système sert d'autres applications | planifier avec leurs responsables ; rien n'a été installé |
 | démon rootless injoignable | session systemd du compte absente | `sudo loginctl enable-linger <compte>` ; `sudo systemctl start user@<uid>` ; `sudo dentalos-server-setup app verify <id>` |
 | autotest Compose en échec | image `busybox` injoignable (Internet), port pris | `app verify <id> --selftest` après correction |
-| disque de sauvegarde « absent » | débranché, autre UUID | `storage disks`, rebrancher ; le serveur démarre quand même (`nofail`) |
+| disque de sauvegarde « absent » / « NON monté » (NOT READY avec DentalOS Local) | débranché, autre UUID, rebranché à chaud | `storage disks`, rebrancher, `sudo mount -a`, puis `dentalos-server-check` ; le serveur démarre quand même (`nofail`) |
 | « non monté mais NON vide » | des sauvegardes ont été écrites sur le SSD interne | **ne rien supprimer** : déplacer après examen, avec le propriétaire |
 | disque en lecture seule | erreurs du système de fichiers | démonter, `fsck` (hors service), remplacer si SMART dégradé |
 | application injoignable après redémarrage | adresse LAN tardive | `journalctl -u dentalos-wait-addresses@<id>` ; DentalOS : `sh ~/dentalos/app/scripts/app.sh selfcheck --dry-run` (en compte de l'instance) |

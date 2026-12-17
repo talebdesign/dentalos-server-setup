@@ -196,14 +196,15 @@ step_11_check() {
     if [ -n "$need_disk" ]; then chk 11 backup-disk block FAIL "aucun disque de sauvegarde externe configuré, obligatoire pour DentalOS Local :$need_disk (EXTERNAL_DISK_UUID)"
     else chk 11 backup-disk reco WARN "aucun disque de sauvegarde externe configuré (EXTERNAL_DISK_UUID)"; fi
   else
-    local dev; dev=$(blkid -U "$CFG_EXTERNAL_DISK_UUID" 2>/dev/null || true)
-    if [ -z "$dev" ]; then chk 11 backup-disk reco FAIL "disque de sauvegarde absent (UUID=$CFG_EXTERNAL_DISK_UUID)"
-    elif ! dss_backup_mounted; then chk 11 backup-disk reco FAIL "disque présent ($dev) mais NON monté sur $CFG_BACKUP_MOUNT"
+    # Disk configured but unusable: blocking when a (non-exempt) DentalOS Local environment depends on it (A8, DSS-D04).
+    local dev lv=reco; [ -z "$need_disk" ] || lv=block; dev=$(blkid -U "$CFG_EXTERNAL_DISK_UUID" 2>/dev/null || true)
+    if [ -z "$dev" ]; then chk 11 backup-disk $lv FAIL "disque de sauvegarde absent (UUID=$CFG_EXTERNAL_DISK_UUID) : le rebrancher, puis sudo mount -a"
+    elif ! dss_backup_mounted; then chk 11 backup-disk $lv FAIL "disque présent ($dev) mais NON monté sur $CFG_BACKUP_MOUNT : sudo mount -a"
     else
       local opts size used avail; opts=$(findmnt -no OPTIONS --target "$CFG_BACKUP_MOUNT")
-      case ",$opts," in *,ro,*) chk 11 backup-disk reco FAIL "disque de sauvegarde monté en LECTURE SEULE (erreurs ? fsck)" ;;
-        *) if (umask 077; : > "$(dss_path "$CFG_BACKUP_MOUNT")/.dss-write-test") 2>/dev/null; then rm -f "$(dss_path "$CFG_BACKUP_MOUNT")/.dss-write-test"; chk 11 backup-disk reco OK "$dev monté sur $CFG_BACKUP_MOUNT, inscriptible"
-           else chk 11 backup-disk reco FAIL "écriture impossible sur $CFG_BACKUP_MOUNT"; fi ;; esac
+      case ",$opts," in *,ro,*) chk 11 backup-disk $lv FAIL "disque de sauvegarde monté en LECTURE SEULE (erreurs ? fsck)" ;;
+        *) if (umask 077; : > "$(dss_path "$CFG_BACKUP_MOUNT")/.dss-write-test") 2>/dev/null; then rm -f "$(dss_path "$CFG_BACKUP_MOUNT")/.dss-write-test"; chk 11 backup-disk $lv OK "$dev monté sur $CFG_BACKUP_MOUNT, inscriptible"
+           else chk 11 backup-disk $lv FAIL "écriture impossible sur $CFG_BACKUP_MOUNT"; fi ;; esac
       read -r size used avail pct <<< "$(df -BG -P "$CFG_BACKUP_MOUNT" | awk 'NR == 2 { gsub(/G/, ""); sub(/%/, "", $5); print $2, $3, $4, $5 }')"
       if [ "$pct" -ge "$CFG_DISK_CRIT_PCT" ]; then chk 11 backup-usage reco FAIL "disque de sauvegarde plein à $pct %"
       elif [ "$pct" -ge "$CFG_DISK_WARN_PCT" ]; then chk 11 backup-usage reco WARN "disque de sauvegarde plein à $pct %"
