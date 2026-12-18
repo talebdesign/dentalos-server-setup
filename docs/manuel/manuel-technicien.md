@@ -1,6 +1,7 @@
 # Manuel du technicien — DentalOS Server Setup
 
-Version du manuel : 1.0.0-rc.7 (corrective après la qualification P5.8, **non qualifiée pour une installation commerciale**) · 2026-12-17
+Version du manuel : 1.0.0-rc.8, édition 1.4 (candidate de la recette physique : code identique à la 1.0.0-rc.7,
+documentation mise à jour ; **non qualifiée pour une installation commerciale**) · 2026-12-18
 Éditeur : Abdelilah Taleb · Produit : DentalOS Server Setup · Licence du logiciel : Apache 2.0
 
 Ce manuel permet de préparer un serveur sans autre assistance. Il concerne **uniquement** DentalOS Server Setup :
@@ -15,14 +16,34 @@ l'installation de DentalOS Local, de Sanad ou d'une autre application relève du
 
 ### A.1 Matériel
 
-| Élément | Minimum (sinon refus, rien n'est modifié) | Recommandé (référence commerciale) |
+**Plancher matériel OBLIGATOIRE pour un serveur DentalOS Local de cabinet** (décision de l'éditeur, 18/12/2026) :
+
+| Élément | Configuration standard | Configuration minimale (conditionnelle) |
 |---|---|---|
-| Processeur | x86-64 avec SSE4.2/POPCNT (x86-64-v2), 2 cœurs | Intel Core i5 ou équivalent, 4 cœurs, AVX2 |
-| Mémoire visible | 3,5 Gio (machine « 4 Go ») | 16 Go (une instance DentalOS Local est plafonnée à 6 Go) |
-| Disque système | 5 Gio libres sur `/` ; 40 Gio pour les données (`/home` + réserve LVM) | SSD 512 Go ; ≥ 100 Gio de données |
-| Sauvegarde | — | SSD externe USB 1 To |
-| Réseau | une interface | Ethernet Gigabit, réservation DHCP |
-| Alimentation | — | onduleur (autonomie ≥ 10 min) |
+| Processeur | AMD64 / x86-64-v2, **≥ 4 threads**, AVX2 recommandé | idem |
+| Mémoire | **16 Go** | 8 Go |
+| Disque interne | **SSD 512 Go** | SSD 250 Go |
+| Disque externe de sauvegarde (obligatoire) | HDD ou SSD USB **≥ 250 Go** (1 To conseillé) | idem |
+| Réseau, alimentation | Ethernet Gigabit, réservation DHCP ; onduleur (autonomie ≥ 10 min) | idem |
+| Autorisée chez un client | oui, après la recette physique de l'éditeur | **non, tant que l'éditeur n'a pas qualifié physiquement la configuration 8 Go / 250 Go** |
+
+- Un processeur **sans AVX2** n'est pas autorisé tant que l'éditeur n'a pas validé Cephalus sans AVX2.
+- Sous le plancher, **ne pas installer DentalOS Local** : refuser l'intervention et le noter sur la fiche.
+- Disque interne de 250 Go : avec environ 1 Gio de nouvelles données par mois, la limite est atteinte en un peu
+  moins de deux ans (512 Go : environ cinq ans). Disque externe de 250 Go : prévoir un disque plus grand dès que la
+  sauvegarde quotidienne compressée approche 2,5 Gio (90 jours de rétention).
+
+Les contrôles de l'outil sont **plus tolérants** que ce plancher (ils acceptent une machine de 4 Go et n'avertissent
+que sous la référence) : **c'est le technicien qui applique le plancher**, jusqu'à une version de l'outil qui le
+contrôlera elle-même.
+
+| Élément | Refus de l'outil (rien n'est modifié) | Avertissement de l'outil sous |
+|---|---|---|
+| Processeur | x86-64-v2 absent ; moins de 2 cœurs | 4 cœurs ; AVX2 absent |
+| Mémoire visible | moins de 3,5 Gio | 15 Gio (« 16 Go » de référence) |
+| Système `/` | moins de 5 Gio libres | 10 Gio libres |
+| Données (`/home` + espace libre LVM) | moins de 40 Gio | 100 Gio |
+| Disque interne | — | 400 Go ; disque rotatif |
 
 Le contrôle « 1. Diagnostic » du menu indique exactement ce qui manque ou ce qui est en dessous de la référence.
 
@@ -42,14 +63,14 @@ fenêtre autorisée par le propriétaire.
 Installer Ubuntu Server **24.04 LTS** manuellement depuis l'ISO officielle Canonical : architecture amd64, OpenSSH
 installé, un compte administrateur personnel (membre de `sudo`), partitionnement conseillé avec LVM :
 
-| Volume | Taille (SSD 512 Go) |
-|---|---|
-| EFI | 1 Gio |
-| `/boot` | 2 Gio |
-| `/` | 60 Gio |
-| `/var/log` | 10 Gio (facultatif) |
-| `/home` | ≈ 240 Gio — **toutes les données des applications sont ici** |
-| libre dans le groupe LVM | le reste (≈ 165 Gio), pour agrandir `/home` à chaud plus tard |
+| Volume | SSD 512 Go | SSD 250 Go (configuration minimale) |
+|---|---|---|
+| EFI | 1 Gio | 1 Gio |
+| `/boot` | 2 Gio | 2 Gio |
+| `/` | 60 Gio | 40 Gio |
+| `/var/log` | 10 Gio (facultatif) | 10 Gio (facultatif) |
+| `/home` — **toutes les données des applications sont ici** | ≈ 240 Gio | ≈ 150 Gio |
+| libre dans le groupe LVM, pour agrandir `/home` à chaud plus tard | le reste (≈ 165 Gio) | le reste (≈ 30 Gio) |
 
 ### A.5 Réseau et réservation DHCP
 
@@ -70,7 +91,7 @@ ssh <compte>@<adresse du serveur>
 
 ### A.7 SSD externe de sauvegarde
 
-Étiqueter le disque (numéro de série noté). Disque neuf : il sera formaté depuis le menu **7** (confirmation par
+HDD ou SSD USB d'au moins 250 Go (1 To conseillé). Étiqueter le disque (numéro de série noté). Disque neuf : il sera formaté depuis le menu **7** (confirmation par
 numéro de série). Disque déjà formaté en ext4 : il suffit de noter son UUID (menu **7 → 2**). Pour DentalOS Local
 chez un client, le SSD est **obligatoire** et doit être configuré **avant** de créer l'environnement (sinon refus).
 
@@ -83,10 +104,15 @@ chez un client, le SSD est **obligatoire** et doit être configuré **avant** de
 Dépôt officiel : `https://github.com/talebdesign/dentalos-server-setup` — rubrique *Releases*. Choisir une version
 **précise** ; une version « rc » (release candidate) n'est pas qualifiée pour une installation commerciale.
 
+- **Chez un cabinet**, pilote compris : uniquement une version **finale** (sans `-rc`), 1.0.0 ou plus récente.
+- Une version candidate (ex. 1.0.0-rc.8) sert **seulement** aux recettes de l'éditeur. Elle peut être remise
+  directement par l'éditeur, sans passer par GitHub : la vérification (B.3, B.4) est alors **exactement la même**,
+  sur les fichiers remis.
+
 ### B.2 Télécharger (compte ordinaire, sans sudo)
 
 ```sh
-V=<version, ex. 1.0.0-rc.7>
+V=<version, ex. 1.0.0>
 B=https://github.com/talebdesign/dentalos-server-setup/releases/download/v$V
 mkdir -p ~/dentalos-server-setup && cd ~/dentalos-server-setup
 curl -fL --remote-name-all $B/dentalos-server-setup-$V.tar.gz $B/verify-release.sh $B/manifest.json $B/manifest.json.sig $B/CHANGELOG.md $B/SHA256SUMS $B/SHA256SUMS.sig
@@ -226,7 +252,8 @@ UFW est activé par l'étape 09 et se confirme de même.
 
 > Les profils (6 Go / 250 % pour DentalOS Local, 2 Go / 100 % pour Sanad) sont des **valeurs initiales**, pas des
 > plafonds qualifiés : la qualification avec DentalOS Local complet (PostgreSQL, Supabase, Cephalus, Realtime,
-> LabsPortal, sauvegardes, Updater) reste à faire. Le diagnostic signale si la somme des plafonds dépasse la mémoire.
+> LabsPortal, sauvegardes, Updater), en 16 Go puis en 8 Go, fait partie de la recette physique de l'éditeur. Le
+> diagnostic signale si la somme des plafonds dépasse la mémoire.
 >
 > Un **plan de désinstallation n'est pas une autorisation** : il est seulement affiché ; l'exécuter est une
 > décision du propriétaire, ligne par ligne. Les sauvegardes ne font jamais partie du plan.
@@ -235,6 +262,45 @@ L'application elle-même s'installe ensuite **par son installateur**, dans une s
 l'environnement (ni `su`, ni `sudo -iu`). DentalOS Local : kit signé et paquet de version, `init-profile
 --from-handoff --environment PROD`, `preflight`, `install --mode new --release … --clinic-config …` (mode B :
 `--mode recovery`) — commandes exactes : `app handoff <id>`.
+
+### E.1 Avant toute installation de DentalOS Local chez un cabinet (pilote compris)
+
+Les **quatre conditions** suivantes sont obligatoires. Une seule manque : **ne pas installer**.
+
+1. Le procès-verbal de la recette physique de l'éditeur est réussi.
+2. DentalOS Server Setup installé sur le serveur est une version **finale** signée, 1.0.0 ou plus récente (contrôle
+   E.2).
+3. La recette des licences commerciales de l'éditeur est réussie.
+4. Le paquet DentalOS Local est un paquet PILOTE ou STABLE signé sur ce procès-verbal.
+
+Les conditions 1, 3 et 4 sont confirmées par l'éditeur avec le paquet ; le technicien contrôle la condition 2 et le
+plancher matériel (A.1).
+
+### E.2 Contrôle OBLIGATOIRE de la version de Server Setup
+
+L'installateur DentalOS ne vérifie pas encore la version de Server Setup présente sur le serveur : le contrôle est
+**manuel**, avant `init-profile`, à chaque installation et à chaque reprise.
+
+1. Version installée, compte administrateur :
+   ```sh
+   dentalos-server-setup version
+   ```
+2. Version minimale exigée par le paquet DentalOS :
+   ```sh
+   jq -r '.delivery.compatibility.serverSetup' <paquet>/release.json
+   ```
+3. Comparer, dans l'ordre `1.0.0-rc.7 < 1.0.0-rc.8 < 1.0.0 < 1.0.1 < 1.1.0` :
+   - minimum **sans suffixe** (`>=1.0.0`, paquets PILOTE et STABLE) : seule une version **finale** égale ou supérieure
+     convient ; toute version `-rc` est refusée ;
+   - minimum **avec suffixe** (`>=1.0.0-rc.7`, paquet de recette de l'éditeur) : `1.0.0-rc.7`, `1.0.0-rc.8`, `1.0.0`
+     ou plus conviennent ; `1.0.0-rc.6` et moins sont refusées.
+4. Non conforme : **arrêt**. Mettre Server Setup à jour avec sa version signée (B.2 à B.5), puis recommencer.
+5. Noter les deux versions et le résultat sur la fiche d'intervention.
+
+| Paquet DentalOS | Server Setup minimum |
+|---|---|
+| 1.0.0-rc.1 (recette physique de l'éditeur) | `>=1.0.0-rc.7` |
+| PILOTE et STABLE 1.0.0 | `>=1.0.0` (aucune version `-rc`) |
 
 ---
 
@@ -261,6 +327,8 @@ technicien : `$ sudo dentalos-server-setup ssh revoke <clé.pub | SHA256:…>`.
 | SSH inaccessible après durcissement | attendre 10 min (retour arrière automatique) ; sinon console : `$ sudo dentalos-server-setup ssh rollback` |
 | Pare-feu bloque | 10 min ; console : `$ sudo dentalos-server-setup firewall rollback` ; plan : `firewall plan` |
 | « UFW préparé, non activé » | normal avant la recette : `$ sudo dentalos-server-setup firewall enable` ensuite |
+| « Serveur PARTAGÉ » / « UFW inactif (serveur partagé) » sur un serveur neuf | lire les motifs : `$ sudo dentalos-server-setup app list` (colonne MOTIFS) ou `sudo dentalos-server-check --json` (`reasons`) ; motif `listener` dû à un outil temporaire (serveur de test, `mosh-server`) : l'arrêter et relancer le diagnostic ; sinon une autre application existe : ne pas activer le pare-feu sans l'accord de ses responsables |
+| Option après la commande (`firewall enable --yes`, `check --no-color`) | acceptée depuis la 1.0.0-rc.7 (`--dry-run`, `--yes`, `--non-interactive`, `--no-color`) |
 | SSD obligatoire / `BACKUP_MOUNT` refusé (DentalOS Local) | configurer le SSD (menu **7**), `BACKUP_MOUNT=/mnt/dentalos-backup` |
 | Dossier de sauvegarde d'un serveur précédent | `$ sudo dentalos-server-setup storage adopt <id>` (menu **7 → 6**), puis `step 11` |
 | Docker « injoignable » pour une application | `$ sudo dentalos-server-setup app verify <id>` ; `$ sudo loginctl enable-linger <compte>` |

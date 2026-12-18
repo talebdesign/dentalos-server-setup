@@ -3,14 +3,16 @@
 Cabinet : ____________________ Serveur : ____________________ Technicien : ____________________ Date : __________
 
 ## 1. Préparation matérielle
-- [ ] Processeur x86-64 (x86-64-v2), mémoire ≥ 16 Go conseillés, SSD interne, SSD externe USB étiqueté (n° de série : ________)
+- [ ] **Plancher DentalOS Local** : AMD64 x86-64-v2, ≥ 4 threads (AVX2 : ☐ oui ☐ non → non = ne pas installer) · mémoire : ____ Go · SSD interne : ____ Go
+      standard 16 Go / 512 Go ; 8 Go / 250 Go **seulement si l'éditeur a qualifié cette configuration** ; en dessous : **ne pas installer**
+- [ ] Disque externe USB de sauvegarde (HDD ou SSD) ≥ 250 Go, étiqueté (n° de série : ________, taille : ____ Go)
 - [ ] BIOS : Restore on AC Power Loss = Power On · UEFI · démarrage SSD interne · USB désactivé ensuite · mot de passe BIOS remis
 - [ ] Onduleur : serveur + box branchés, autonomie mesurée : ____ min
 - [ ] Câble Ethernet, ventilation dégagée, emplacement hors de portée du public
 
 ## 2. Préparation Ubuntu
 - [ ] Ubuntu Server 24.04 LTS amd64 installé · OpenSSH · compte administrateur personnel (sudo)
-- [ ] Partitionnement : `/` ≈ 60 Gio, `/home` ≈ 240 Gio, espace libre LVM conservé
+- [ ] Partitionnement : `/` ≈ 60 Gio, `/home` ≈ 240 Gio (SSD 250 Go : `/` ≈ 40, `/home` ≈ 150), espace libre LVM conservé
 - [ ] Réservation DHCP dans la box : adresse ________________ · réseau ________________
 - [ ] Accès HTTPS sortant vers github.com, archive.ubuntu.com, download.docker.com, pkgs.tailscale.com
 
@@ -31,6 +33,11 @@ Cabinet : ____________________ Serveur : ____________________ Technicien : _____
 - [ ] Environnement ________ (profil ________) créé · `app verify` OK · plafonds : ____ / ____
 - [ ] Environnement ________ (profil ________) créé · `app verify` OK · plafonds : ____ / ____
 - [ ] `app conflicts` : aucun conflit · `app handoff` transmis à l'installateur de l'application
+
+## 5 bis. Avant l'installateur DentalOS Local (chez un cabinet, pilote compris)
+- [ ] Quatre conditions confirmées par l'éditeur : PV de recette physique · recette des licences · paquet PILOTE ou STABLE signé sur ce PV · Server Setup finale
+- [ ] `dentalos-server-setup version` : ____________ · minimum du paquet (`jq -r '.delivery.compatibility.serverSetup' <paquet>/release.json`) : ____________
+- [ ] Conforme (minimum `>=1.0.0` : version finale sans `-rc`, égale ou supérieure) · non conforme = **arrêt**, mise à jour de Server Setup, nouveau contrôle
 
 ## 6. Réseau et Tailscale
 - [ ] Tailnet **du cabinet** (jamais un autre) · serveur enrôlé par clé à usage unique

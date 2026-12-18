@@ -85,11 +85,14 @@ publie ses ports dans `[DSS_PORT_BASE, DSS_PORT_END]` sur `127.0.0.1` ou sur `DS
 | 1.0.0-rc.5 (non publiée) | v1 | dossier de sauvegarde `/mnt/dentalos-backup/<compte>` |
 | 1.0.0-rc.6 | v1 | idem rc.5, plus les exigences ci-dessus (SSD, clé SSH, magasin containerd, `--release`) |
 | 1.0.0-rc.7 | v1 | idem rc.6 (corrections P5.8 : serveur partagé, SSD absent bloquant) ; handoff inchangé |
+| 1.0.0-rc.8 | v1 | code identique à la rc.7 (documentation seule) |
 
 Installateur minimal : une version qui lit un handoff (`init-profile --from-handoff`, DentalOS Local `d24a7d1` /
 `268dab4` et suivantes), avec `--environment PROD` ; `--lab 1` pour un laboratoire. `handoff.env` v2 est reporté
 (décision A6). Une installation chez un client exige la version **STABLE** consolidée de Server Setup (décision A11),
-pas une release candidate. `manifest.json` de chaque release : `compatibility.handoff_version`.
+pas une release candidate. L'Installer ne lit pas la version de Server Setup : jusqu'à nouvel ordre, le technicien la
+contrôle à la main avant `init-profile` (`dentalos-server-setup version`, comparée à
+`delivery.compatibility.serverSetup` du paquet ; manuel du technicien, E.2). `manifest.json` de chaque release : `compatibility.handoff_version`.
 
 Essais conjoints de la 1.0.0-rc.6 (laboratoire) : Installer `15e6537` et `93632e0` (`init-profile --from-handoff
 --environment PROD`, `preflight`) acceptent le handoff des environnements neufs (base 57400), migrés depuis rc.4 et

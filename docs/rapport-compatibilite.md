@@ -3,6 +3,9 @@
 Contrôlé par l'étape 01 (lecture seule, avant toute modification). Un prérequis **bloquant** arrête la
 préparation (NOT READY, rien modifié) ; une **recommandation** non satisfaite donne READY WITH WARNINGS.
 Un serveur n'est jamais déclaré incompatible parce qu'il diffère de la configuration commerciale de référence.
+Pour DentalOS Local chez un cabinet, l'éditeur impose en plus un **plancher matériel** appliqué par le technicien
+(manuel du technicien, A.1) : x86-64-v2, ≥ 4 threads, AVX2 recommandé ; 16 Go / SSD 512 Go (8 Go / 250 Go seulement
+après qualification de cette configuration par l'éditeur) ; disque externe de sauvegarde ≥ 250 Go.
 
 | Élément | Bloquant | Recommandé (référence commerciale) | Justification |
 |---|---|---|---|

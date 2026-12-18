@@ -8,7 +8,9 @@
 | SSD de sauvegarde (modèle, n° de série) | |
 | Technicien | |
 | Date et heures d'intervention | |
-| Version de DentalOS Server Setup | |
+| Version de DentalOS Server Setup (`dentalos-server-setup version`) | |
+| Version minimale exigée par le paquet DentalOS · résultat du contrôle (conforme / arrêt) | |
+| Matériel : processeur (threads, AVX2) · mémoire · SSD interne · disque externe | |
 | Empreinte de la clé de signature vérifiée | `SHA256:` |
 
 ## Résultats

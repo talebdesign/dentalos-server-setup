@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0-rc.8 — 2026-12-18
+
+Candidate de la recette physique. **Code identique à la 1.0.0-rc.7** (requalifiée en P5.9) : seuls la documentation,
+`VERSION` et ce journal changent. Schéma de configuration v1, `handoff.env` v1, codes de sortie et contrôles inchangés.
+- Manuels du technicien, édition 1.4 : plancher matériel obligatoire pour DentalOS Local chez un cabinet (x86-64-v2,
+  ≥ 4 threads, AVX2 recommandé ; 16 Go / SSD 512 Go ; 8 Go / 250 Go seulement après qualification par l'éditeur ;
+  disque externe HDD ou SSD ≥ 250 Go) et partitionnement d'un SSD de 250 Go ; quatre conditions avant toute
+  installation chez un cabinet ; contrôle manuel obligatoire de la version de Server Setup avant l'installateur
+  DentalOS (`dentalos-server-setup version` comparée au minimum du paquet) ; lecture des motifs « serveur partagé » et
+  options après la commande (apports de la rc.7). Fiche d'intervention : versions, résultat du contrôle, matériel.
+- Contrat des installateurs : ligne rc.8 et contrôle manuel de la version.
+
 ## 1.0.0-rc.7 — 2026-12-17
 
 Version corrective issue de la qualification commune P5.8 (VM Google Cloud). Schéma de configuration v1,

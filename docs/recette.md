@@ -1,9 +1,11 @@
 # Recette — DentalOS Server Setup
 
-Statut de la version 1.0.0-rc.7 : **corrective** après la qualification commune P5.8 de la 1.0.0-rc.6 (VM Google
-Cloud, chaîne complète Server Setup → DentalOS Installer → activation), vérifiée par tests unitaires et laboratoire ;
-requalification commune (P5.9) et qualification sur un serveur physique vierge restent à faire (voir la dernière
-section) : elle n'est **pas qualifiée pour une installation commerciale**, qui exige la version STABLE consolidée.
+Statut de la version 1.0.0-rc.8 : **candidate de la recette physique**. Son code est identique à celui de la
+1.0.0-rc.7 (corrective après la qualification commune P5.8, requalifiée sans réserve en P5.9 sur VM Google Cloud :
+chaîne complète Server Setup → DentalOS Installer → activation) ; seule la documentation change (manuels technicien,
+édition 1.4). La qualification sur un serveur physique vierge reste à faire (voir la dernière section) : elle n'est
+**pas qualifiée pour une installation commerciale**, qui exige une version finale (1.0.0), fabriquée depuis le même
+code après la recette physique réussie.
 
 ## Moyens
 

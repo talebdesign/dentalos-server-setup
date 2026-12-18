@@ -1,6 +1,8 @@
 # Guide rapide — DentalOS Server Setup
 
-1. **Ubuntu Server 24.04 LTS** installé, réseau Ethernet, réservation DHCP faite, compte administrateur sudo.
+1. **Plancher matériel** (DentalOS Local chez un cabinet) : x86-64-v2, ≥ 4 threads, AVX2 ; 16 Go / SSD 512 Go
+   (8 Go / 250 Go seulement si l'éditeur l'a qualifiée) ; disque externe de sauvegarde ≥ 250 Go. En dessous : ne pas
+   installer. **Ubuntu Server 24.04 LTS** installé, réseau Ethernet, réservation DHCP faite, compte administrateur sudo.
 2. **Télécharger** (compte ordinaire) :
    ```sh
    V=<version>; B=https://github.com/talebdesign/dentalos-server-setup/releases/download/v$V
@@ -25,7 +27,9 @@
    seulement) → nouvelle connexion SSH depuis votre poste, puis `5` confirmation → `7` SSD de sauvegarde (obligatoire
    avant DentalOS Local client) → `3` un environnement par application.
 6. **Installer l'application** par son propre installateur, dans une session SSH **directe** du compte de
-   l'environnement (`sudo dentalos-server-setup app handoff <id>` donne les commandes). Après la recette : `6 → 8`
+   l'environnement (`sudo dentalos-server-setup app handoff <id>` donne les commandes). DentalOS Local, **avant**
+   `init-profile` : `dentalos-server-setup version` ≥ minimum du paquet (`jq -r '.delivery.compatibility.serverSetup'
+   <paquet>/release.json`) ; chez un cabinet, version finale seulement (aucune `-rc`) ; sinon **arrêt** (manuel E.2). Après la recette : `6 → 8`
    activation du pare-feu, nouvelle connexion testée, `firewall confirm` → `9` fiche client → `10` rapport.
 7. **Remettre** au propriétaire : fiche d'accès client, rapport `latest.txt`, procès-verbal de recette ; sous pli
    séparé : mot de passe de console de l'administrateur. Jamais de clé privée.
