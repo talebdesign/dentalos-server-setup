@@ -86,6 +86,7 @@ publie ses ports dans `[DSS_PORT_BASE, DSS_PORT_END]` sur `127.0.0.1` ou sur `DS
 | 1.0.0-rc.6 | v1 | idem rc.5, plus les exigences ci-dessus (SSD, clé SSH, magasin containerd, `--release`) |
 | 1.0.0-rc.7 | v1 | idem rc.6 (corrections P5.8 : serveur partagé, SSD absent bloquant) ; handoff inchangé |
 | 1.0.0-rc.8 | v1 | code identique à la rc.7 (documentation seule) |
+| **1.0.0** (finale) | v1 | code identique à la rc.8, qualifiée sur un serveur physique ; handoff inchangé |
 
 Installateur minimal : une version qui lit un handoff (`init-profile --from-handoff`, DentalOS Local `d24a7d1` /
 `268dab4` et suivantes), avec `--environment PROD` ; `--lab 1` pour un laboratoire. `handoff.env` v2 est reporté

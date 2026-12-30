@@ -55,6 +55,9 @@ et tailscaled ; jamais pour la boucle locale ni `LAN_SUBNETS` (exclusions suppl�
 démons déjà lancés, un changement s'applique à leur prochain redémarrage ; `HTTPS_PROXY` vidé : fichiers retirés. Le
 fichier du démon Docker d'un compte est écrit (ou retiré) à la préparation de son environnement : après un changement
 de `HTTPS_PROXY`, relancer `app add` de chaque environnement ; celui de tailscaled, à l'étape 12.
+Le proxy n'est pas transmis à l'intérieur des conteneurs : pour DentalOS Local, il couvre les images (démon Docker),
+mais pas encore les licences ; ne pas installer DentalOS Local sur un site à proxy obligatoire avant correction (guide
+du technicien DentalOS Local § 0 bis).
 Diagnostic : `net-proxy` (INFO).
 
 ## Tailscale (étape 12)
@@ -71,6 +74,10 @@ sudo tailscale serve --service=svc:<nom> --https=443 https+insecure://127.0.0.1:
 sudo tailscale serve status
 sudo tailscale serve --service=svc:<nom> --https=443 off      # retour arrière de CE service ; jamais « serve reset »
 ```
+
+Ajouter `--bg` après `serve` dans la première commande pour qu'elle reste active une fois le terminal fermé
+(`sudo tailscale serve --bg --service=…`) ; le premier accès au service peut prendre environ 20 s (émission du
+certificat).
 
 ## Livraison des accès au client
 

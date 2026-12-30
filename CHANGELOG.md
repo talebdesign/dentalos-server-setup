@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.0.0 — 2026-12-30
+
+Version finale, **qualifiée pour une installation commerciale** : la 1.0.0-rc.8 a été qualifiée sur un serveur physique
+(recette des 29-30/12/2026 avec DentalOS Local 1.0.0-rc.4 activé ; aucun défaut de Server Setup ; réserve : recette en
+Wi-Fi). **Code d'exécution identique à la 1.0.0-rc.8** (`bin/`, `lib/`, `steps/`). Schéma de configuration v1,
+`handoff.env` v1, codes de sortie et contrôles inchangés.
+- **Nouvelle clé de signature** : `SHA256:+E2n4CISCn6ykDE225hVYouU7kqIUV9w6Lf4tUSIloQ` (2026-12-30), seule acceptée à
+  partir de cette version. Elle remplace la clé du 2026-12-12 (`SHA256:l15z2yB28clE8//+XiqwFzCmyM6vTlkil3RWpA6dP6M`),
+  retirée sans compromission (phrase secrète perdue) ; la 1.0.0-rc.4 se vérifie toujours avec le
+  `keys/allowed_signers` de son tag. Fiche de confiance, `SECURITY.md` et page sécurité de `dentaloslocal.com` mises à
+  jour : comparer l'empreinte avec la **nouvelle** fiche.
+- Fabrication : `manifest.json` déclare `"commercially_qualified": true` pour une version stable (`false` pour une
+  version `-rc`) ; seul changement de `tools/make-release.sh`.
+- Manuels du technicien, édition 1.6 : connexion SSH avec `-o IdentitiesOnly=yes` (symptôme « Too many authentication
+  failures », bannissement fail2ban de 1 h et débannissement) ; règle `limit` du pare-feu pour les connexions SSH
+  répétées depuis le LAN ; `--bg` à ajouter à la commande `tailscale serve` affichée, premier accès d'environ 20 s ;
+  A.5 : changer l'adresse du serveur impose aujourd'hui de réinstaller DentalOS Local, donc adresse réservée avant
+  l'installation. Mêmes ajouts dans `depannage.md` et `reseau-tailscale.md`.
+- Manuel A.5 : flux sortants de DentalOS Local en 443/tcp, `dash.dentaloslocal.com` (licences) et, en distribution
+  connectée seulement, `ghcr.io` (images) ; avertissement : derrière un proxy obligatoire, le proxy couvre les images
+  mais pas encore les licences de DentalOS Local (correction côté DentalOS Local, lot K1-b). Même avertissement dans
+  `reseau-tailscale.md` et la liste de contrôle.
+- Manuel A.5 et liste de contrôle : Wi-Fi non qualifié pour un cabinet ; Ethernet filaire, adresse réservée dans la
+  box.
+- Manuels du technicien, édition 1.5 (décision de l'éditeur du 20/12/2026) : **aucune configuration matérielle
+  imposée**. Le plancher de l'édition 1.4 (16 Go / 512 Go, 8 Go / 250 Go conditionnel, ≥ 4 threads, disque externe
+  ≥ 250 Go) devient une recommandation ; seuls restent obligatoires les prérequis techniques que l'outil contrôle déjà
+  (x86-64-v2, ≥ 2 processeurs, mémoire visible ≥ 3,5 Gio, espace disque minimal, carte réseau, Ubuntu Server
+  24.04 LTS) et le disque externe de sauvegarde dédié pour DentalOS Local (protection des données). Sans AVX2,
+  Cephalus IA est plus lent et non qualifié. Tout écart aux recommandations est expliqué au propriétaire et noté sur
+  la fiche d'intervention. Les profils sont décrits comme des plafonds, avec la mesure de l'éditeur. Quatre conditions
+  avant installation chez un cabinet et contrôle manuel de version inchangés.
+
 ## 1.0.0-rc.8 — 2026-12-18
 
 Candidate de la recette physique. **Code identique à la 1.0.0-rc.7** (requalifiée en P5.9) : seuls la documentation,

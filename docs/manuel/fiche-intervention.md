@@ -10,7 +10,9 @@
 | Date et heures d'intervention | |
 | Version de DentalOS Server Setup (`dentalos-server-setup version`) | |
 | Version minimale exigée par le paquet DentalOS · résultat du contrôle (conforme / arrêt) | |
-| Matériel : processeur (threads, AVX2) · mémoire · SSD interne · disque externe | |
+| Matériel : processeur (threads, AVX2) · mémoire · disque interne (SSD / HDD, taille) · disque externe | |
+| Prérequis techniques (manuel A.1) : refus de l'outil (aucun / lesquels) | |
+| Écarts aux recommandations expliqués et acceptés par le propriétaire (aucun / lesquels) | |
 | Empreinte de la clé de signature vérifiée | `SHA256:` |
 
 ## Résultats

@@ -3,9 +3,10 @@
 Contrôlé par l'étape 01 (lecture seule, avant toute modification). Un prérequis **bloquant** arrête la
 préparation (NOT READY, rien modifié) ; une **recommandation** non satisfaite donne READY WITH WARNINGS.
 Un serveur n'est jamais déclaré incompatible parce qu'il diffère de la configuration commerciale de référence.
-Pour DentalOS Local chez un cabinet, l'éditeur impose en plus un **plancher matériel** appliqué par le technicien
-(manuel du technicien, A.1) : x86-64-v2, ≥ 4 threads, AVX2 recommandé ; 16 Go / SSD 512 Go (8 Go / 250 Go seulement
-après qualification de cette configuration par l'éditeur) ; disque externe de sauvegarde ≥ 250 Go.
+Aucune configuration matérielle n'est imposée, y compris pour DentalOS Local chez un cabinet (décision de l'éditeur du
+20/12/2026) : les prérequis bloquants ci-dessous sont les seules exigences, avec le disque externe de sauvegarde
+dédié pour DentalOS Local (étape 11) ; la colonne « Recommandé » reste une recommandation (manuel du technicien, A.1).
+Sans AVX2, Cephalus IA est plus lent et n'est pas qualifié ; le cœur clinique n'est pas concerné.
 
 | Élément | Bloquant | Recommandé (référence commerciale) | Justification |
 |---|---|---|---|

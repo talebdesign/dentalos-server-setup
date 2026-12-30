@@ -1,7 +1,7 @@
 # Manuel du technicien — DentalOS Server Setup
 
-Version du manuel : 1.0.0-rc.8, édition 1.4 (candidate de la recette physique : code identique à la 1.0.0-rc.7,
-documentation mise à jour ; **non qualifiée pour une installation commerciale**) · 2026-12-18
+Version du manuel : édition 1.6, pour DentalOS Server Setup 1.0.0 (code identique à la 1.0.0-rc.8, qualifiée sur un
+serveur physique ; configurations matérielles devenues des recommandations ; nouvelle clé de signature) · 2026-12-30
 Éditeur : Abdelilah Taleb · Produit : DentalOS Server Setup · Licence du logiciel : Apache 2.0
 
 Ce manuel permet de préparer un serveur sans autre assistance. Il concerne **uniquement** DentalOS Server Setup :
@@ -16,36 +16,39 @@ l'installation de DentalOS Local, de Sanad ou d'une autre application relève du
 
 ### A.1 Matériel
 
-**Plancher matériel OBLIGATOIRE pour un serveur DentalOS Local de cabinet** (décision de l'éditeur, 18/12/2026) :
+Aucune configuration matérielle n'est imposée (décision de l'éditeur, 20/12/2026) : le propriétaire choisit
+librement son serveur selon son budget et ses besoins. Seuls les **prérequis techniques** ci-dessous sont
+obligatoires ; ce sont exactement les refus de l'outil, qui ne modifie alors rien.
 
-| Élément | Configuration standard | Configuration minimale (conditionnelle) |
+**Prérequis techniques (refus de l'outil)**
+
+| Élément | Exigé | Pourquoi |
 |---|---|---|
-| Processeur | AMD64 / x86-64-v2, **≥ 4 threads**, AVX2 recommandé | idem |
-| Mémoire | **16 Go** | 8 Go |
-| Disque interne | **SSD 512 Go** | SSD 250 Go |
-| Disque externe de sauvegarde (obligatoire) | HDD ou SSD USB **≥ 250 Go** (1 To conseillé) | idem |
-| Réseau, alimentation | Ethernet Gigabit, réservation DHCP ; onduleur (autonomie ≥ 10 min) | idem |
-| Autorisée chez un client | oui, après la recette physique de l'éditeur | **non, tant que l'éditeur n'a pas qualifié physiquement la configuration 8 Go / 250 Go** |
+| Processeur | AMD64 (x86_64) avec les instructions x86-64-v2 (SSE4.1, SSE4.2, SSSE3, POPCNT, CX16) ; au moins 2 processeurs logiques | images amd64 ; Cephalus (NumPy 2, onnxruntime) |
+| Mémoire visible | au moins 3,5 Gio (machine « 4 Go ») | fonctionnement minimal |
+| Disque | au moins 5 Gio libres sur `/` et 40 Gio pour les données (`/home` + espace libre LVM) | système, images, données |
+| Réseau | une carte réseau physique | accès LAN |
+| Système | Ubuntu Server **24.04 LTS** (cgroup v2, espaces de noms utilisateur, nf_tables : présents par défaut) | seule version qualifiée ; Docker rootless et plafonds par application |
+| Sauvegarde (DentalOS Local) | un **disque externe** USB (HDD ou SSD) dédié, en ext4, monté par son UUID et inscriptible, configuré **avant** l'environnement (A.7) | protection des données de santé |
 
-- Un processeur **sans AVX2** n'est pas autorisé tant que l'éditeur n'a pas validé Cephalus sans AVX2.
-- Sous le plancher, **ne pas installer DentalOS Local** : refuser l'intervention et le noter sur la fiche.
-- Disque interne de 250 Go : avec environ 1 Gio de nouvelles données par mois, la limite est atteinte en un peu
-  moins de deux ans (512 Go : environ cinq ans). Disque externe de 250 Go : prévoir un disque plus grand dès que la
-  sauvegarde quotidienne compressée approche 2,5 Gio (90 jours de rétention).
+L'installateur de chaque application a aussi ses propres prérequis (DentalOS Local : 4 Gio de mémoire visible,
+20 Go libres) : voir le manuel de l'application.
 
-Les contrôles de l'outil sont **plus tolérants** que ce plancher (ils acceptent une machine de 4 Go et n'avertissent
-que sous la référence) : **c'est le technicien qui applique le plancher**, jusqu'à une version de l'outil qui le
-contrôlera elle-même.
+**Recommandations (l'outil avertit seulement)**
 
-| Élément | Refus de l'outil (rien n'est modifié) | Avertissement de l'outil sous |
-|---|---|---|
-| Processeur | x86-64-v2 absent ; moins de 2 cœurs | 4 cœurs ; AVX2 absent |
-| Mémoire visible | moins de 3,5 Gio | 15 Gio (« 16 Go » de référence) |
-| Système `/` | moins de 5 Gio libres | 10 Gio libres |
-| Données (`/home` + espace libre LVM) | moins de 40 Gio | 100 Gio |
-| Disque interne | — | 400 Go ; disque rotatif |
+| Élément | Recommandé | Avertissement de l'outil sous | En dessous |
+|---|---|---|---|
+| Processeur | ≥ 4 threads (Core i5 de référence), AVX2 | 4 processeurs logiques ; AVX2/AVX/FMA absents | plus lent ; **sans AVX2, Cephalus IA est plus lent et n'est pas qualifié** (le cœur clinique n'est pas concerné) |
+| Mémoire | 16 Go | 15 Gio visibles ; somme des plafonds + 2 Gio > mémoire | une machine de 8 Go fonctionne avec une marge réduite (plafond DentalOS Local : 6 Gio) |
+| Disque interne | SSD 512 Go | 400 Go ; disque rotatif ; `/` < 10 Gio libres ; données < 100 Gio | 250 Go : limite atteinte en un peu moins de deux ans avec environ 1 Gio de nouvelles données par mois (512 Go : environ cinq ans) ; disque rotatif nettement plus lent |
+| Disque externe | 1 To | plein à 80 % ; rétention estimée plus grande que le disque | 250 Go : prévoir plus grand dès que la sauvegarde quotidienne compressée approche 2,5 Gio (90 jours de rétention) |
+| Réseau, alimentation | Ethernet Gigabit, réservation DHCP ; onduleur (autonomie ≥ 10 min) | — | coupures non protégées |
 
-Le contrôle « 1. Diagnostic » du menu indique exactement ce qui manque ou ce qui est en dessous de la référence.
+**Tout écart aux recommandations est expliqué au propriétaire** (conséquences de la colonne « En dessous ») et
+**noté sur la fiche d'intervention**, avec son accord. Ce n'est pas un motif de refus.
+
+Le contrôle « 1. Diagnostic » du menu indique exactement ce qui manque (refus) ou ce qui est en dessous des
+recommandations (avertissement).
 
 ### A.2 BIOS / UEFI
 
@@ -61,9 +64,10 @@ fenêtre autorisée par le propriétaire.
 ### A.4 Ubuntu Server 24.04 LTS
 
 Installer Ubuntu Server **24.04 LTS** manuellement depuis l'ISO officielle Canonical : architecture amd64, OpenSSH
-installé, un compte administrateur personnel (membre de `sudo`), partitionnement conseillé avec LVM :
+installé, un compte administrateur personnel (membre de `sudo`), partitionnement conseillé avec LVM (exemples ;
+seuls les minimums de A.1 sont exigés) :
 
-| Volume | SSD 512 Go | SSD 250 Go (configuration minimale) |
+| Volume | SSD 512 Go | SSD 250 Go |
 |---|---|---|
 | EFI | 1 Gio | 1 Gio |
 | `/boot` | 2 Gio | 2 Gio |
@@ -74,10 +78,17 @@ installé, un compte administrateur personnel (membre de `sudo`), partitionnemen
 
 ### A.5 Réseau et réservation DHCP
 
-Brancher en Ethernet ; dans la box du cabinet, **réserver** l'adresse IP du serveur (adresse MAC → IP fixe). Noter
+Brancher en Ethernet (Wi-Fi non qualifié pour un cabinet : Ethernet filaire, adresse réservée dans la box) ; dans la
+box du cabinet, **réserver** l'adresse IP du serveur (adresse MAC → IP fixe) : changer l'adresse du serveur impose
+aujourd'hui de réinstaller DentalOS Local (mode reprise), donc réserver l'adresse avant l'installation. Noter
 le réseau du cabinet (ex. `192.168.1.0/24`) et l'adresse du serveur. Le serveur doit joindre en HTTPS
-github.com, archive.ubuntu.com, download.docker.com et pkgs.tailscale.com (pas de préparation hors ligne). Site qui
-impose un proxy : `HTTPS_PROXY=http://<hôte>:<port>` dans la configuration (sans identifiants ; direct par défaut).
+github.com, archive.ubuntu.com, download.docker.com et pkgs.tailscale.com (pas de préparation hors ligne). Pour
+DentalOS Local, il doit aussi joindre en HTTPS (443/tcp) `dash.dentaloslocal.com` (service de licences : activation et
+renouvellements) et, en mode de distribution connecté seulement, `ghcr.io` (images) ; liste complète : guide du
+technicien DentalOS Local § 0 bis. Le pare-feu de Server Setup ne filtre que l'entrant. Site qui impose un proxy :
+`HTTPS_PROXY=http://<hôte>:<port>` dans la configuration (sans identifiants ; direct par défaut). Pour DentalOS Local,
+ce proxy couvre les images, mais pas encore les licences : ne pas installer sur un site à proxy obligatoire avant
+correction (guide du technicien DentalOS Local § 0 bis).
 
 ### A.6 Accès SSH du technicien
 
@@ -91,9 +102,10 @@ ssh <compte>@<adresse du serveur>
 
 ### A.7 SSD externe de sauvegarde
 
-HDD ou SSD USB d'au moins 250 Go (1 To conseillé). Étiqueter le disque (numéro de série noté). Disque neuf : il sera formaté depuis le menu **7** (confirmation par
+HDD ou SSD USB, **dédié** à la sauvegarde ; taille libre (1 To conseillé, voir A.1). Étiqueter le disque (numéro de série noté). Disque neuf : il sera formaté depuis le menu **7** (confirmation par
 numéro de série). Disque déjà formaté en ext4 : il suffit de noter son UUID (menu **7 → 2**). Pour DentalOS Local
-chez un client, le SSD est **obligatoire** et doit être configuré **avant** de créer l'environnement (sinon refus).
+chez un client, ce disque est **obligatoire** (protection des données de santé) et doit être configuré **avant** de
+créer l'environnement (sinon refus).
 
 ---
 
@@ -127,6 +139,9 @@ L'**empreinte officielle** (`SHA256:…`) s'obtient par un canal **indépendant*
 confiance de ce manuel (version imprimée) **et** la page sécurité du site `dentaloslocal.com`. Les deux doivent
 concorder. On la compare à l'empreinte de la clé qui a **réellement signé**, affichée par la vérification ci-dessous
 (B.4) ; ne jamais se fier à une empreinte calculée sur le fichier `allowed_signers` lui-même.
+**Depuis la 1.0.0, la clé a changé** (rotation du 2026-12-30, sans compromission) : utiliser la fiche datée du
+**2026-12-30** (`SHA256:+E2n…IloQ`) ; l'ancienne empreinte (`SHA256:l15z…dP6M`, fiche du 2026-12-12) ne vaut que pour la
+1.0.0-rc.4.
 
 ### B.4 Vérifier signature, empreintes, contenu, puis extraire
 
@@ -250,10 +265,10 @@ UFW est activé par l'étape 09 et se confirme de même.
 | Liste | `$ sudo dentalos-server-setup app list` |
 | Plan de désinstallation | `$ sudo dentalos-server-setup app uninstall-plan <id>` |
 
-> Les profils (6 Go / 250 % pour DentalOS Local, 2 Go / 100 % pour Sanad) sont des **valeurs initiales**, pas des
-> plafonds qualifiés : la qualification avec DentalOS Local complet (PostgreSQL, Supabase, Cephalus, Realtime,
-> LabsPortal, sauvegardes, Updater), en 16 Go puis en 8 Go, fait partie de la recette physique de l'éditeur. Le
-> diagnostic signale si la somme des plafonds dépasse la mémoire.
+> Les profils (6 Go / 250 % pour DentalOS Local, 2 Go / 100 % pour Sanad) sont des **plafonds**, pas des exigences :
+> ils limitent l'application, quelle que soit la mémoire de la machine. Mesure de l'éditeur sur un serveur DentalOS
+> Local en service (décembre 2026) : environ 1,5 Gio en régime établi, pic de 5,8 Gio pendant la construction des
+> images. Le diagnostic signale si la somme des plafonds dépasse la mémoire.
 >
 > Un **plan de désinstallation n'est pas une autorisation** : il est seulement affiché ; l'exécuter est une
 > décision du propriétaire, ligne par ligne. Les sauvegardes ne font jamais partie du plan.
@@ -273,8 +288,9 @@ Les **quatre conditions** suivantes sont obligatoires. Une seule manque : **ne p
 3. La recette des licences commerciales de l'éditeur est réussie.
 4. Le paquet DentalOS Local est un paquet PILOTE ou STABLE signé sur ce procès-verbal.
 
-Les conditions 1, 3 et 4 sont confirmées par l'éditeur avec le paquet ; le technicien contrôle la condition 2 et le
-plancher matériel (A.1).
+Les conditions 1, 3 et 4 sont confirmées par l'éditeur avec le paquet ; le technicien contrôle la condition 2, les
+prérequis techniques (A.1, refus de l'outil) et note sur la fiche les écarts aux recommandations acceptés par le
+propriétaire.
 
 ### E.2 Contrôle OBLIGATOIRE de la version de Server Setup
 
@@ -314,7 +330,8 @@ L'installateur DentalOS ne vérifie pas encore la version de Server Setup prése
 
 Approbation d'un service : dans la console Tailscale du cabinet, définir et approuver `svc:<nom>`, puis sur le
 serveur la commande affichée par `$ sudo dentalos-server-setup access-sheet <id>` (boucle locale, jamais
-`serve reset`). Fiche client : menu **9** (Markdown + HTML imprimable, aucun secret). Révoquer un accès : retirer
+`serve reset`), en ajoutant `--bg` après `serve` pour qu'elle reste active une fois le terminal fermé ; le premier
+accès au service peut prendre environ 20 s (émission du certificat). Fiche client : menu **9** (Markdown + HTML imprimable, aucun secret). Révoquer un accès : retirer
 l'appareil ou l'utilisateur dans la console Tailscale, désactiver le compte dans l'application ; clé SSH d'un
 technicien : `$ sudo dentalos-server-setup ssh revoke <clé.pub | SHA256:…>`.
 
@@ -325,6 +342,8 @@ technicien : `$ sudo dentalos-server-setup ssh revoke <clé.pub | SHA256:…>`.
 | Problème | Que faire |
 |---|---|
 | SSH inaccessible après durcissement | attendre 10 min (retour arrière automatique) ; sinon console : `$ sudo dentalos-server-setup ssh rollback` |
+| « Too many authentication failures » | le poste présente d'autres clés avant la bonne (4 essais au plus) : `ssh -o IdentitiesOnly=yes -i <clé> <compte>@<adresse>` ; après 5 échecs en 10 min, l'adresse du poste est bannie 1 h (fail2ban) : console, `$ sudo fail2ban-client set sshd unbanip <adresse>` |
+| Connexions SSH refusées par rafales depuis le LAN | règle `limit` du pare-feu (6 connexions en 30 s) : espacer les connexions, garder une session ouverte, ou passer par Tailscale |
 | Pare-feu bloque | 10 min ; console : `$ sudo dentalos-server-setup firewall rollback` ; plan : `firewall plan` |
 | « UFW préparé, non activé » | normal avant la recette : `$ sudo dentalos-server-setup firewall enable` ensuite |
 | « Serveur PARTAGÉ » / « UFW inactif (serveur partagé) » sur un serveur neuf | lire les motifs : `$ sudo dentalos-server-setup app list` (colonne MOTIFS) ou `sudo dentalos-server-check --json` (`reasons`) ; motif `listener` dû à un outil temporaire (serveur de test, `mosh-server`) : l'arrêter et relancer le diagnostic ; sinon une autre application existe : ne pas activer le pare-feu sans l'accord de ses responsables |

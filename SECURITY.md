@@ -22,7 +22,10 @@ Chaque release publie `SHA256SUMS` et sa signature OpenSSH `SHA256SUMS.sig`. La 
 `keys/allowed_signers` ; son empreinte est aussi publiée par un canal indépendant ([docs/installation.md](docs/installation.md)).
 Une archive dont la signature ou l'empreinte ne se vérifie pas ne doit pas être utilisée.
 
-Clés révoquées : aucune.
+Clés révoquées (compromission) : aucune. Clé retirée sans compromission : `SHA256:l15z2yB28clE8//+XiqwFzCmyM6vTlkil3RWpA6dP6M`
+(clé du 2026-12-12, phrase secrète perdue), retirée le 2026-12-30 ; elle a signé la 1.0.0-rc.4, qui se vérifie
+toujours avec le `keys/allowed_signers` de son tag. Clé en vigueur depuis la 1.0.0 :
+`SHA256:+E2n4CISCn6ykDE225hVYouU7kqIUV9w6Lf4tUSIloQ`.
 
 ## Périmètre
 

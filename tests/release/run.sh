@@ -35,7 +35,11 @@ VR() { local e=(--expect-version "$V"); for a in "$@"; do [ "$a" = --expect-vers
 fresh; run "archive authentique, signature valide" 0 VR --expect-version "$V"
 fresh; run "sans --expect-version" 2 VR NOEXP
 fresh; echo x >> "dentalos-server-setup-$V.tar.gz"; run "archive modifiée" 23 VR
-fresh; sed -i 's/"status": "[a-z-]*"/"status": "stable"/' manifest.json; run "manifeste modifié (statut falsifié)" 22 VR
+# The status is inverted (release-candidate ↔ stable), so the falsification changes the manifest for every version.
+fresh; sed -i -E 's/"status": "stable"/"status": "@rc@"/; s/"status": "release-candidate"/"status": "stable"/; s/"status": "@rc@"/"status": "release-candidate"/' manifest.json; run "manifeste modifié (statut falsifié)" 22 VR
+# commercially_qualified follows the status: true for a stable version, false for a -rc one.
+fresh; q=false; case "$V" in *-*) ;; *) q=true ;; esac
+run "commercially_qualified = $q (version $V)" 0 grep -q "\"commercially_qualified\": $q," manifest.json
 fresh; printf 'AAAA' >> manifest.json.sig; sed -i '3s/./B/' SHA256SUMS.sig; run "signature corrompue" 22 VR
 fresh; cp "$W/other.signers" allowed_signers; run "mauvaise clé publique (empreinte officielle)" 21 VR
 fresh; cp "$W/other.signers" allowed_signers; run "mauvaise clé + son empreinte (attaquant)" 22 bash verify-release.sh --expect-version "$V" --fingerprint "$(fpr other)"

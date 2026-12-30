@@ -40,7 +40,7 @@ cat > "$out/manifest.json" <<EOF
   "product": "DentalOS Server Setup",
   "version": "$v",
   "status": "$status",
-  "commercially_qualified": false,
+  "commercially_qualified": $([ "$status" = stable ] && echo true || echo false),
   "commit": "$c",
   "build_date": "$iso",
   "repository": "https://github.com/talebdesign/dentalos-server-setup",

@@ -34,6 +34,8 @@ Journal : `/var/log/dentalos-server/setup.log` (600). Rapports : `/var/log/denta
 | « non monté mais NON vide » | des sauvegardes ont été écrites sur le SSD interne | **ne rien supprimer** : déplacer après examen, avec le propriétaire |
 | disque en lecture seule | erreurs du système de fichiers | démonter, `fsck` (hors service), remplacer si SMART dégradé |
 | application injoignable après redémarrage | adresse LAN tardive | `journalctl -u dentalos-wait-addresses@<id>` ; DentalOS : `sh ~/dentalos/app/scripts/app.sh selfcheck --dry-run` (en compte de l'instance) |
+| « Too many authentication failures » | le client SSH présente d'autres clés avant la bonne (`MaxAuthTries 4`) | `ssh -o IdentitiesOnly=yes -i <clé> …` ; après 5 échecs en 10 min, adresse bannie 1 h (fail2ban) : console, `sudo fail2ban-client set sshd unbanip <adresse>` |
+| connexions SSH refusées par rafales depuis le LAN | règle UFW `limit` du port 22 (6 connexions en 30 s) | espacer les connexions, réutiliser une session, ou passer par Tailscale (`tailscale0`) |
 | Tailscale « non enrôlé » | aucune clé fournie | l'administrateur du tailnet : clé à usage unique ; `sudo tailscale up --auth-key=file:<fichier 600>` |
 | service `svc:` non servi | commande Serve non appliquée / non approuvée | `sudo dentalos-server-setup access-sheet <id>` (commandes) ; approbation dans la console |
 | « REDÉMARRAGE NÉCESSAIRE » | noyau mis à jour | planifier avec le propriétaire, hors heures d'ouverture ; jamais automatique |

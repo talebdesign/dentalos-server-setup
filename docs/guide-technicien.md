@@ -5,10 +5,10 @@ Aucune connaissance avancée de Linux ou de Docker n'est nécessaire : suivre le
 
 ## Avant de partir
 
-- [ ] Serveur conforme à la référence (x86-64, Core i5, 16 Go, SSD 512 Go, SSD externe 1 To, Ethernet Gigabit,
-      onduleur). Pour DentalOS Local chez un cabinet, le **plancher matériel** du manuel (A.1) est obligatoire : x86-64-v2,
-      ≥ 4 threads, AVX2, 16 Go / SSD 512 Go (8 Go / 250 Go seulement si l'éditeur l'a qualifiée), disque externe
-      ≥ 250 Go. Pour les autres usages, un écart n'est pas bloquant en soi : le contrôle matériel le dira.
+- [ ] Serveur choisi librement par le propriétaire. Seuls les **prérequis techniques** du manuel (A.1) sont
+      obligatoires : x86-64-v2, ≥ 2 processeurs, ≥ 4 Go, Ubuntu Server 24.04 LTS et, pour DentalOS Local, un disque
+      externe de sauvegarde dédié. Référence recommandée : Core i5 (≥ 4 threads, AVX2), 16 Go, SSD 512 Go, disque
+      externe 1 To, Ethernet Gigabit, onduleur ; un écart est expliqué au propriétaire et noté sur la fiche.
 - [ ] Ubuntu Server **24.04 LTS** installé manuellement (depuis l'ISO officielle Canonical), compte administrateur créé, réseau
       avec accès Internet.
 - [ ] Votre **clé SSH publique personnelle** (`ssh-keygen -t ed25519 -C "<prénom>-<cabinet>"`) : un fichier `.pub`.

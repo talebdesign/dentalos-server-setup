@@ -3,18 +3,21 @@
 Cabinet : ____________________ Serveur : ____________________ Technicien : ____________________ Date : __________
 
 ## 1. Préparation matérielle
-- [ ] **Plancher DentalOS Local** : AMD64 x86-64-v2, ≥ 4 threads (AVX2 : ☐ oui ☐ non → non = ne pas installer) · mémoire : ____ Go · SSD interne : ____ Go
-      standard 16 Go / 512 Go ; 8 Go / 250 Go **seulement si l'éditeur a qualifié cette configuration** ; en dessous : **ne pas installer**
-- [ ] Disque externe USB de sauvegarde (HDD ou SSD) ≥ 250 Go, étiqueté (n° de série : ________, taille : ____ Go)
+- [ ] **Prérequis techniques** (manuel A.1 ; refus de l'outil sinon) : AMD64 x86-64-v2, ≥ 2 processeurs, mémoire visible ≥ 3,5 Gio, Ubuntu Server 24.04 LTS
+- [ ] Matériel relevé : threads : ____ · AVX2 : ☐ oui ☐ non · mémoire : ____ Go · disque interne : ____ Go ☐ SSD ☐ HDD
+- [ ] **Écarts aux recommandations** (16 Go, SSD 512 Go, ≥ 4 threads, AVX2, onduleur, disque externe 1 To) expliqués au propriétaire et acceptés : ☐ aucun ☐ notés sur la fiche
+- [ ] Disque externe USB de sauvegarde **dédié** (HDD ou SSD, obligatoire pour DentalOS Local), étiqueté (n° de série : ________, taille : ____ Go)
 - [ ] BIOS : Restore on AC Power Loss = Power On · UEFI · démarrage SSD interne · USB désactivé ensuite · mot de passe BIOS remis
 - [ ] Onduleur : serveur + box branchés, autonomie mesurée : ____ min
 - [ ] Câble Ethernet, ventilation dégagée, emplacement hors de portée du public
 
 ## 2. Préparation Ubuntu
 - [ ] Ubuntu Server 24.04 LTS amd64 installé · OpenSSH · compte administrateur personnel (sudo)
-- [ ] Partitionnement : `/` ≈ 60 Gio, `/home` ≈ 240 Gio (SSD 250 Go : `/` ≈ 40, `/home` ≈ 150), espace libre LVM conservé
+- [ ] Partitionnement (exemples du manuel A.4) : SSD 512 Go : `/` ≈ 60 Gio, `/home` ≈ 240 Gio ; SSD 250 Go : `/` ≈ 40, `/home` ≈ 150 ; espace libre LVM conservé
+- [ ] Serveur raccordé en Ethernet filaire (Wi-Fi non qualifié pour un cabinet)
 - [ ] Réservation DHCP dans la box : adresse ________________ · réseau ________________
-- [ ] Accès HTTPS sortant vers github.com, archive.ubuntu.com, download.docker.com, pkgs.tailscale.com
+- [ ] Accès HTTPS sortant vers github.com, archive.ubuntu.com, download.docker.com, pkgs.tailscale.com ; pour DentalOS Local, dash.dentaloslocal.com et, en distribution connectée, ghcr.io (443/tcp)
+- [ ] Proxy obligatoire sur le site ? ☐ non ☐ oui → DentalOS Local : ne pas installer avant correction (licences non prises en charge derrière proxy, manuel A.5)
 
 ## 3. Installation de Server Setup
 - [ ] Version précise : ________ · empreinte officielle comparée sur la fiche de confiance **et** le site

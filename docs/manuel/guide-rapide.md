@@ -1,8 +1,9 @@
 # Guide rapide — DentalOS Server Setup
 
-1. **Plancher matériel** (DentalOS Local chez un cabinet) : x86-64-v2, ≥ 4 threads, AVX2 ; 16 Go / SSD 512 Go
-   (8 Go / 250 Go seulement si l'éditeur l'a qualifiée) ; disque externe de sauvegarde ≥ 250 Go. En dessous : ne pas
-   installer. **Ubuntu Server 24.04 LTS** installé, réseau Ethernet, réservation DHCP faite, compte administrateur sudo.
+1. **Prérequis techniques** (manuel A.1) : x86-64-v2, ≥ 2 processeurs, ≥ 4 Go ; disque externe de sauvegarde dédié
+   (DentalOS Local). Recommandé : 16 Go, SSD 512 Go, ≥ 4 threads, AVX2 ; un écart est expliqué au propriétaire et
+   noté sur la fiche. **Ubuntu Server 24.04 LTS** installé, réseau Ethernet, réservation DHCP faite, compte
+   administrateur sudo.
 2. **Télécharger** (compte ordinaire) :
    ```sh
    V=<version>; B=https://github.com/talebdesign/dentalos-server-setup/releases/download/v$V

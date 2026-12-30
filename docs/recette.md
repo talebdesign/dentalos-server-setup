@@ -1,11 +1,14 @@
 # Recette — DentalOS Server Setup
 
-Statut de la version 1.0.0-rc.8 : **candidate de la recette physique**. Son code est identique à celui de la
-1.0.0-rc.7 (corrective après la qualification commune P5.8, requalifiée sans réserve en P5.9 sur VM Google Cloud :
-chaîne complète Server Setup → DentalOS Installer → activation) ; seule la documentation change (manuels technicien,
-édition 1.4). La qualification sur un serveur physique vierge reste à faire (voir la dernière section) : elle n'est
-**pas qualifiée pour une installation commerciale**, qui exige une version finale (1.0.0), fabriquée depuis le même
-code après la recette physique réussie.
+Statut de la version **1.0.0 : version finale, qualifiée pour une installation commerciale**. Son code d'exécution
+(`bin/`, `lib/`, `steps/`) est identique à celui de la 1.0.0-rc.8, elle-même identique à la 1.0.0-rc.7 (corrective
+après la qualification commune P5.8, requalifiée sans réserve en P5.9 sur VM Google Cloud : chaîne complète Server
+Setup → DentalOS Installer → activation). La 1.0.0-rc.8 a été **qualifiée sur un serveur physique** (recette des
+29-30/12/2026, HP ProDesk 600 G3 DM, SSD neuf, Ubuntu Server 24.04.5 installé manuellement, DentalOS Local
+1.0.0-rc.4 activé) : aucun défaut de Server Setup, réserve : recette menée en Wi-Fi (le cabinet reste en Ethernet
+filaire, adresse réservée). La 1.0.0 ajoute les manuels de l'édition 1.6 (aucune configuration matérielle imposée,
+observations de la recette) et un seul changement d'outil de fabrication : `commercially_qualified` vaut `true` pour une
+version stable dans `manifest.json`.
 
 ## Moyens
 
@@ -36,8 +39,18 @@ code après la recette physique réussie.
 
 Les résultats détaillés de chaque campagne sont joints à la release concernée (notes de version).
 
-## Non couvert en laboratoire (qualification physique requise avant toute version stable)
+## Qualification physique (29-30/12/2026, sur la 1.0.0-rc.8)
 
-Redémarrage matériel et coupure secteur réelle ; démarrage complet sans Internet ; formatage d'un vrai SSD USB ;
-Tailscale avec un tailnet réel et des services approuvés ; installation réelle de DentalOS Local et qualification de
-ses plafonds de ressources ; interface utilisée au clavier par un technicien.
+Prouvé sur matériel réel : vérification et installation de l'outil ; configuration au clavier ; préparation complète
+(13 étapes) ; SSH par clé, refus du mot de passe et de root, retour arrière automatique ; formatage du disque USB de
+sauvegarde (refus sur le disque système), montage par UUID, débranchement (démarrage non bloqué, écriture refusée,
+NOT READY) et rebranchement ; environnement DentalOS Local et second environnement témoin isolés ; installation et
+activation réelles de DentalOS Local ; plafonds effectifs (mémoire, processeur) ; pare-feu (accès des applications,
+port non déclaré bloqué) ; accès LAN avec le certificat local ; service Tailscale approuvé et refus depuis un appareil
+non autorisé ; coupure secteur réelle (redémarrage seul, applications revenues) ; refus de Server Setup pendant une
+opération DentalOS (verrou de mise à jour) ; diagnostic final sans échec.
+
+Réserves : recette menée en Wi-Fi (le cabinet reste en Ethernet filaire, adresse réservée) ; coupure du Wi-Fi et
+coupure d'Internet non rejouées sur matériel (démarrage sans Internet prouvé sur VM) ; reprise (PRA) et mise à jour
+réduites sur matériel, prouvées sur VM (P5.8, P5.9). Aucune configuration matérielle n'est qualifiée en charge : les
+plafonds sont des limites, et la consommation a été mesurée sur des serveurs DentalOS Local en service.
