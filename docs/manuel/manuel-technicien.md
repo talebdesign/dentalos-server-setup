@@ -1,7 +1,8 @@
 # Manuel du technicien — DentalOS Server Setup
 
-Version du manuel : édition 1.6, pour DentalOS Server Setup 1.0.0 (code identique à la 1.0.0-rc.8, qualifiée sur un
-serveur physique ; configurations matérielles devenues des recommandations ; nouvelle clé de signature) · 2026-12-30
+Version du manuel : édition 1.7, pour DentalOS Server Setup 1.0.0, publiée le 2026-12-31 (code identique à la
+1.0.0-rc.8, qualifiée sur un serveur physique ; configurations matérielles devenues des recommandations ; nouvelle clé
+de signature ; édition 1.7 : correction documentaire après publication) · 2026-12-31
 Éditeur : Abdelilah Taleb · Produit : DentalOS Server Setup · Licence du logiciel : Apache 2.0
 
 Ce manuel permet de préparer un serveur sans autre assistance. Il concerne **uniquement** DentalOS Server Setup :
@@ -140,8 +141,8 @@ confiance de ce manuel (version imprimée) **et** la page sécurité du site `de
 concorder. On la compare à l'empreinte de la clé qui a **réellement signé**, affichée par la vérification ci-dessous
 (B.4) ; ne jamais se fier à une empreinte calculée sur le fichier `allowed_signers` lui-même.
 **Depuis la 1.0.0, la clé a changé** (rotation du 2026-12-30, sans compromission) : utiliser la fiche datée du
-**2026-12-30** (`SHA256:+E2n…IloQ`) ; l'ancienne empreinte (`SHA256:l15z…dP6M`, fiche du 2026-12-12) ne vaut que pour la
-1.0.0-rc.4.
+**2026-12-30 ou plus récente** (`SHA256:+E2n…IloQ`) ; l'ancienne empreinte (`SHA256:l15z…dP6M`, fiche du
+2026-12-12) ne sert qu'à vérifier la 1.0.0-rc.4, **seule version publiée signée avec l'ancienne clé**.
 
 ### B.4 Vérifier signature, empreintes, contenu, puis extraire
 

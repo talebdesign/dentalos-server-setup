@@ -1,5 +1,12 @@
 # Changelog
 
+## Documentation du 2027-01-02 — après la 1.0.0 (sans nouvelle version logicielle)
+
+Documentation seule ; code, paquet signé 1.0.0 et tag `v1.0.0` inchangés.
+- Fiche de confiance (datée du 2026-12-31, même empreinte `SHA256:+E2n4CISCn6ykDE225hVYouU7kqIUV9w6Lf4tUSIloQ`) et
+  manuel B.3, édition 1.7 : la 1.0.0-rc.4 est la **seule version publiée** signée avec l'ancienne clé ; toute version à
+  partir de la 1.0.0 signée avec elle est à refuser.
+
 ## 1.0.0 — 2026-12-30
 
 Version finale, **qualifiée pour une installation commerciale** : la 1.0.0-rc.8 a été qualifiée sur un serveur physique
